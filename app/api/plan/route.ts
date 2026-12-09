@@ -2,14 +2,13 @@ import { z } from "zod";
 import { EventInput } from "@/lib/schemas";
 import { isSameOrigin, CROSS_SITE_ERROR } from "@/lib/origin";
 import { createGuard, configFromEnv, clientIp } from "@/lib/guard";
-import { fail, readJsonBody, todayIn, quota, TIME_ZONE, MAX_MONTHLY_PERCENT } from "@/lib/http";
+import { fail, readJsonBody, todayIn, quota, TIME_ZONE, MAX_MONTHLY_PERCENT, MAX_BODY_BYTES } from "@/lib/http";
 import { runTrio, type TrioEvent } from "@/lib/trio";
 import { AgentError, usesGoEndpoint } from "@/lib/llm";
 
 // Hard time limit for the whole run (Vercel kills the function after this).
 export const maxDuration = 300;
 const RUN_BUDGET_MS = 270_000; // leave headroom under maxDuration
-const MAX_BODY_BYTES = 4_096;
 
 const guard = createGuard();
 

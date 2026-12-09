@@ -3,14 +3,13 @@ import { EventDraft } from "@/lib/schemas";
 import { isSameOrigin, CROSS_SITE_ERROR } from "@/lib/origin";
 import { createGuard, configFromEnv, clientIp } from "@/lib/guard";
 import { chatJSON, AgentError, usesGoEndpoint } from "@/lib/llm";
-import { fail, readJsonBody, todayIn, quota, TIME_ZONE, MAX_MONTHLY_PERCENT } from "@/lib/http";
+import { fail, readJsonBody, todayIn, quota, TIME_ZONE, MAX_MONTHLY_PERCENT, MAX_BODY_BYTES } from "@/lib/http";
 import { message } from "@/lib/trio";
 import { INTAKE_PROMPT } from "@/lib/prompts";
 
 // Turns a spoken or typed description into form fields. One model call (two with a repair).
 export const maxDuration = 60;
 const CALL_BUDGET_MS = 45_000;
-const MAX_BODY_BYTES = 4_096;
 
 const Body = z.object({ text: z.string().trim().min(5).max(1500) });
 

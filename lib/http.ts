@@ -18,6 +18,9 @@ export const fail = (status: number, error: string, retryAfter?: number) =>
 /** YYYY-MM-DD for now in the given time zone. */
 export const todayIn = (tz: string, now = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(now);
 
+/** Request body cap for the API routes: 1,500 characters of 3-byte UTF-8 text (CJK) plus JSON overhead fits. */
+export const MAX_BODY_BYTES = 8_192;
+
 export type BodyResult = { ok: true; json: unknown } | { ok: false; response: Response };
 
 /** Read a JSON body of at most `maxBytes` UTF-8 bytes: 413 when larger, 400 when not JSON. */

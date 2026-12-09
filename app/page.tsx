@@ -43,6 +43,18 @@ export default function Home() {
     });
   }
 
+  // After Stop, the Stop button disappears; once the form is enabled again, put focus on its submit button.
+  const focusSubmit = useRef(false);
+  const onStop = () => {
+    focusSubmit.current = true;
+    stop();
+  };
+  useEffect(() => {
+    if (running || !focusSubmit.current) return;
+    focusSubmit.current = false;
+    formRef.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+  }, [running]);
+
   // When a run finishes, move focus to the plan so keyboard and screen reader users land on it.
   useEffect(() => {
     if (result) planHeadingRef.current?.focus();
@@ -95,7 +107,7 @@ export default function Home() {
             <Describe disabled={running} onDraft={applyDraft} />
           </section>
 
-          <EventForm formRef={formRef} draft={draft} running={running} active={active} onSubmit={onSubmit} onStop={stop} />
+          <EventForm formRef={formRef} draft={draft} running={running} active={active} onSubmit={onSubmit} onStop={onStop} />
         </div>
 
         <p role="status" aria-live="polite" className={stopped && !running ? "border-2 border-ink bg-card p-4 font-medium" : "sr-only"}>

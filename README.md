@@ -89,7 +89,7 @@ Checklist (4 of 14): book venue, capacity 40+, by 2026-12-16 (Logistics lead); s
 | Daily run cap, spent only by valid requests | `MAX_RUNS_PER_DAY` |
 | Per-call timeout, capped by a 270s run deadline; Vercel `maxDuration` 300s | `LLM_TIMEOUT_MS` |
 | Closing the tab cancels the remaining model calls | |
-| Input caps: body 4 KB, notes 500 chars, real dates only | |
+| Input caps: body 8 KB, notes 500 chars, real dates only | |
 | Refuses runs when the OpenCode Go usage meters are rate-limited or past a monthly percent | `GO_MAX_MONTHLY_PERCENT` |
 
 The API key stays on the server. Model calls go to the OpenCode Go endpoint with the app's own user agent (`ai-event-planner/1.0`) and one `x-opencode-session` ID per planning run, as OpenCode's client rules ask.
@@ -108,7 +108,7 @@ The API key stays on the server. Model calls go to the OpenCode Go endpoint with
 See also [SECURITY.md](SECURITY.md).
 
 - **Input validation:** every request body is parsed with zod schemas (`lib/schemas.ts`): length caps, positive integer amounts, 3-letter currency, real calendar dates; past event dates are refused. Model output is validated with zod too before it is used.
-- **Body size limit:** request bodies over 4 KB are refused with 413 before parsing.
+- **Body size limit:** request bodies over 8 KB are refused with 413 before parsing.
 - **Abuse limits:** per-IP hourly rate limit, a daily run cap spent only by valid requests, a demo cut-off date and a usage-meter check (`lib/guard.ts`). The client IP is taken only from headers Vercel sets, so a client cannot spoof it.
 - **Keys stay server-side:** the model API key is read only in server code (`lib/llm.ts`, API routes); it is never sent to the browser and has no `NEXT_PUBLIC_` prefix.
 - **No secrets in the repo:** `.env*` files are git- and Vercel-ignored; a test checks that `.env.example` holds no real key. CI needs no secrets.

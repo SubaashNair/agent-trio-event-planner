@@ -63,14 +63,14 @@ test("/api/plan rejects invalid JSON, invalid input, past dates and oversize bod
   await expectError(await plan.POST(post(JSON.stringify({ ...event, budget: -5 }))), 400, /budget/);
   await expectError(await plan.POST(post(JSON.stringify({ ...event, date: "2026-02-31" }))), 400, /real date/);
   await expectError(await plan.POST(post(JSON.stringify({ ...event, date: "2000-01-01" }))), 400, "The event date is in the past.");
-  await expectError(await plan.POST(post(JSON.stringify({ ...event, notes: "x".repeat(5000) }))), 413, "Request too large.");
+  await expectError(await plan.POST(post(JSON.stringify({ ...event, notes: "x".repeat(9000) }))), 413, "Request too large.");
 });
 
 test("/api/intake rejects invalid JSON, too-short text and oversize bodies", async () => {
   await expectError(await intake.POST(post("nope")), 400, "Body must be JSON.");
   await expectError(await intake.POST(post(JSON.stringify({ text: "hi" }))), 400, /sentence or two/);
   await expectError(await intake.POST(post(JSON.stringify({ words: "a college fest" }))), 400);
-  await expectError(await intake.POST(post(JSON.stringify({ text: "x".repeat(5000) }))), 413, "Request too large.");
+  await expectError(await intake.POST(post(JSON.stringify({ text: "x".repeat(9000) }))), 413, "Request too large.");
 });
 
 test("/api/plan rate-limits one IP after the hourly allowance", async () => {
@@ -124,6 +124,16 @@ test("a declared content-length over the limit is refused before the body is rea
     body: "{}",
   });
   await expectError(await plan.POST(req), 413, "Request too large.");
-  // Multi-byte text: under 4096 characters but over 4096 bytes.
-  await expectError(await intake.POST(post(JSON.stringify({ text: "é".repeat(2100) }))), 413, "Request too large.");
+  // Multi-byte text: under 8192 characters but over 8192 bytes.
+  await expectError(await intake.POST(post(JSON.stringify({ text: "中".repeat(2800) }))), 413, "Request too large.");
+});
+
+test("a 1,500-character CJK description fits the body limit", async () => {
+  const { readJsonBody, MAX_BODY_BYTES } = await import("./http.ts");
+  const body = JSON.stringify({ text: "中".repeat(1500) }); // 4,511 bytes: over the old 4 KB cap
+  assert.ok(Buffer.byteLength(body, "utf8") > 4_096);
+  const read = await readJsonBody(new Request("http://localhost/api", { method: "POST", body }), MAX_BODY_BYTES);
+  assert.equal(read.ok, true);
+  // Through the route: one character over the schema limit gets the 400 text error, not 413.
+  await expectError(await intake.POST(post(JSON.stringify({ text: "中".repeat(1501) }))), 400, /up to 1500 characters/);
 });
