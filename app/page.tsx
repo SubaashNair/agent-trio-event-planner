@@ -226,11 +226,11 @@ export default function Home() {
 
         {(running || events.some((e) => e.type !== "status")) && events.length > 0 && (
           // The plan is the output; the agents' back-and-forth stays one click away.
-          <section aria-labelledby="timeline-title" aria-busy={running}>
-          <details className="panel p-5 sm:p-6" open={running || undefined}>
-            <summary className="cursor-pointer font-display text-2xl">
-              <h2 id="timeline-title" className="inline">How the agents worked</h2>
-            </summary>
+          // The heading sits outside <summary>, which some screen readers flatten to plain text.
+          <section aria-labelledby="timeline-title" aria-busy={running} className="panel p-5 sm:p-6">
+          <h2 id="timeline-title" className="font-display text-2xl">How the agents worked</h2>
+          <details className="mt-3" open={running || undefined}>
+            <summary className="cursor-pointer font-medium underline underline-offset-4">Show or hide the agent steps</summary>
             <ol className="mt-5 grid gap-5 border-l-2 border-ink pl-5" aria-label="Agent timeline">
               {events.map((ev, i) => {
                 if (ev.type === "steps") return (
