@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { EventDraft } from "@/lib/schemas";
+import { CUTOFF, CUTOFF_WORD, MAX_CHARS, MIN_CHARS, REQUIRED, join, missingFields } from "@/lib/dictation";
 
 // The slice of the browser's Web Speech API used here. Chrome and Safari expose it with a webkit prefix.
 interface SpeechResult {
@@ -29,8 +30,6 @@ const noSubscribe = () => () => {};
 // false during prerender, the real answer after hydration.
 const useCanDictate = () => useSyncExternalStore(noSubscribe, () => Boolean(recognitionCtor()), () => false);
 
-const MAX_CHARS = 1500;
-const REQUIRED = { eventType: "event type", date: "date", budget: "budget", guests: "guests" } as const;
 const SPEECH_ERRORS: Record<string, string> = {
   "not-allowed": "Microphone access is blocked. Allow it in the browser, or type instead.",
   "service-not-allowed": "Microphone access is blocked. Allow it in the browser, or type instead.",
@@ -39,13 +38,6 @@ const SPEECH_ERRORS: Record<string, string> = {
   // not that the user is offline: this page loaded fine.
   network: "This browser can't reach its speech service, so dictation won't work here. Type your event instead, or open this page in Chrome, Edge or Safari.",
 };
-
-// Saying this word at the end of a phrase stops dictation, fills the details and starts planning.
-const CUTOFF_WORD = "done";
-const CUTOFF = new RegExp(`\\b${CUTOFF_WORD}[.!?,]*\\s*$`, "i");
-const MIN_CHARS = 5;
-
-const join = (a: string, b: string) => `${a} ${b}`.replace(/\s+/g, " ").trim().slice(0, MAX_CHARS);
 
 interface DescribeProps {
   disabled: boolean;
@@ -133,7 +125,7 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
         return;
       }
       const draft = onDraft(j.data, autoPlan);
-      const missing = Object.entries(REQUIRED).filter(([k]) => draft[k as keyof typeof REQUIRED] == null).map(([, label]) => label);
+      const missing = missingFields(draft).map((k) => REQUIRED[k]);
       setNote({
         kind: "info",
         text: missing.length

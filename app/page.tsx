@@ -7,43 +7,13 @@ import type { EventDraft } from "@/lib/schemas";
 import { Describe } from "./describe";
 import { PlanView, StepsView, ReviewView, Stats } from "./plan-view";
 import { AgentCards, AgentChip, AGENTS } from "./agents";
+import { readStream } from "@/lib/stream";
+import { mergeDraft, draftToRequest, type PlanRequest } from "@/lib/draft";
 
 // Today's date, read on the client only: "" during prerender, the real date after hydration.
 const noSubscribe = () => () => {};
 const todayLocal = () => new Date().toLocaleDateString("en-CA");
 const useToday = () => useSyncExternalStore(noSubscribe, todayLocal, () => "");
-
-/** Reads NDJSON events. Returns true only if the run ended with a "done" or "error" event. */
-async function readStream(res: Response, onEvent: (e: TrioEvent) => void): Promise<boolean> {
-  if (!res.body) throw new Error("Empty response stream.");
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  let finished = false;
-  const handle = (line: string) => {
-    const ev = JSON.parse(line) as TrioEvent;
-    if (ev.type === "done" || ev.type === "error") finished = true;
-    onEvent(ev);
-  };
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += value;
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-    lines.filter(Boolean).forEach(handle);
-  }
-  if (buffer.trim()) handle(buffer.trim()); // last line without a trailing newline
-  return finished;
-}
-
-interface PlanRequest {
-  eventType: string;
-  date: string;
-  budget: number;
-  currency: string;
-  guests: number;
-  notes: string;
-}
 
 export default function Home() {
   const [events, setEvents] = useState<TrioEvent[]>([]);
@@ -61,26 +31,11 @@ export default function Home() {
   function applyDraft(d: EventDraft, autoPlan: boolean): EventDraft {
     const f = new FormData(formRef.current ?? undefined);
     const typed = (name: string) => String(f.get(name) ?? "").trim() || null;
-    const merged: EventDraft = {
-      eventType: d.eventType ?? typed("eventType"),
-      date: d.date ?? typed("date"),
-      budget: d.budget ?? (Number(typed("budget")) || null),
-      currency: d.currency ?? typed("currency"),
-      guests: d.guests ?? (Number(typed("guests")) || null),
-      notes: d.notes ?? typed("notes"),
-    };
+    const merged = mergeDraft(d, typed);
     setDraft(merged);
     // Said "done" and nothing is missing: go straight to planning.
-    if (autoPlan && merged.eventType && merged.date && merged.budget && merged.guests) {
-      void runPlan({
-        eventType: merged.eventType,
-        date: merged.date,
-        budget: merged.budget,
-        currency: merged.currency ?? "MYR",
-        guests: merged.guests,
-        notes: merged.notes ?? "",
-      });
-    }
+    const req = autoPlan ? draftToRequest(merged) : null;
+    if (req) void runPlan(req);
     return merged;
   }
 
