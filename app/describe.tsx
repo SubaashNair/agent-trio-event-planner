@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { EventDraft } from "@/lib/schemas";
+import { noSubscribe } from "./client-only";
 import { CUTOFF, CUTOFF_WORD, MAX_CHARS, MIN_CHARS, REQUIRED, join, missingFields } from "@/lib/dictation";
 
 // The slice of the browser's Web Speech API used here. Chrome and Safari expose it with a webkit prefix.
@@ -26,7 +27,6 @@ function recognitionCtor(): RecognitionCtor | undefined {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
 
-const noSubscribe = () => () => {};
 // false during prerender, the real answer after hydration.
 const useCanDictate = () => useSyncExternalStore(noSubscribe, () => Boolean(recognitionCtor()), () => false);
 

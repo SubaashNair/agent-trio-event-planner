@@ -1,31 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import type { TrioEvent } from "@/lib/trio";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { EventDraft } from "@/lib/schemas";
+import { mergeDraft, draftToRequest } from "@/lib/draft";
 import { Describe } from "./describe";
-import { PlanView, StepsView, ReviewView, Stats } from "./plan-view";
-import { AgentCards, AgentChip, AGENTS } from "./agents";
-import { readStream } from "@/lib/stream";
-import { mergeDraft, draftToRequest, type PlanRequest } from "@/lib/draft";
-
-// Today's date, read on the client only: "" during prerender, the real date after hydration.
-const noSubscribe = () => () => {};
-const todayLocal = () => new Date().toLocaleDateString("en-CA");
-const useToday = () => useSyncExternalStore(noSubscribe, todayLocal, () => "");
+import { PlanView, Stats } from "./plan-view";
+import { AgentCards } from "./agents";
+import { EventForm } from "./event-form";
+import { Timeline } from "./timeline";
+import { usePlanRun } from "./use-plan-run";
 
 export default function Home() {
-  const [events, setEvents] = useState<TrioEvent[]>([]);
-  const [error, setError] = useState("");
-  const [running, setRunning] = useState(false);
-  const [currency, setCurrency] = useState("MYR");
-  const [request, setRequest] = useState<PlanRequest | null>(null); // the last run's inputs, for the results strip
+  const { events, error, running, currency, request, result, active, rounds, progress, runPlan } = usePlanRun();
   const [draft, setDraft] = useState<EventDraft>({}); // from Describe; the fields below stay editable
-  const today = useToday();
   const formRef = useRef<HTMLFormElement>(null);
   const planHeadingRef = useRef<HTMLHeadingElement>(null);
-  const busy = useRef(false); // a ref, not state: the dictation handler calls runPlan from an older render
 
   /** A new draft fills what it heard; anything it did not hear keeps what is already in the fields. */
   function applyDraft(d: EventDraft, autoPlan: boolean): EventDraft {
@@ -52,49 +42,13 @@ export default function Home() {
     });
   }
 
-  async function runPlan(body: PlanRequest) {
-    if (busy.current) return;
-    busy.current = true;
-    setCurrency(body.currency.toUpperCase());
-    setRequest(body);
-    setEvents([]);
-    setError("");
-    setRunning(true);
-    try {
-      const res = await fetch("/api/plan", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) {
-        const j: unknown = await res.json().catch(() => null);
-        const msg = (j as { error?: unknown } | null)?.error;
-        setError(typeof msg === "string" && msg ? msg : `Request failed (${res.status}).`);
-        return;
-      }
-      const finished = await readStream(res, (ev) => (ev.type === "error" ? setError(ev.error) : setEvents((prev) => [...prev, ev])));
-      if (!finished) setError("The request ended before the plan finished. Please try again.");
-    } catch {
-      setError("Connection lost. Please try again.");
-    } finally {
-      busy.current = false;
-      setRunning(false);
-    }
-  }
-
-  const done = events.find((e) => e.type === "done");
-  const lastStatus = [...events].reverse().find((e) => e.type === "status");
-  const doneResult = done?.type === "done" ? done.result : undefined;
-
   // When a run finishes, move focus to the plan so keyboard and screen reader users land on it.
   useEffect(() => {
-    if (doneResult) planHeadingRef.current?.focus();
-  }, [doneResult]);
+    if (result) planHeadingRef.current?.focus();
+  }, [result]);
 
-  const active = running && lastStatus?.type === "status" ? lastStatus.agent : undefined;
-  const rounds = events.filter((e) => e.type === "review").length;
-  // One short line for screen readers; the growing timeline itself is not a live region.
-  const progress = active ? `${AGENTS[active].name} is working.` : done ? "Your plan is ready." : running ? "Starting the agents." : "";
+  // Per-guest cost is already in the Stats strip, so that warning is not repeated below it.
+  const warnings = result?.warnings.filter((w) => !w.startsWith("Total budget per guest")) ?? [];
 
   return (
     <>
@@ -139,23 +93,7 @@ export default function Home() {
             <Describe disabled={running} onDraft={applyDraft} />
           </section>
 
-          {/* Remount on a new draft so its values become the fields' defaults. */}
-          <form ref={formRef} key={JSON.stringify(draft)} onSubmit={onSubmit} aria-labelledby="details-title" className="panel grid content-start gap-4 p-5 sm:grid-cols-2 sm:p-6">
-            <h2 id="details-title" className="font-display text-2xl sm:col-span-2">2. Check the details</h2>
-            <label htmlFor="eventType" className="grid gap-1.5"><span className="label">Event type</span><input id="eventType" name="eventType" defaultValue={draft.eventType ?? ""} required minLength={2} maxLength={60} placeholder="College fest" className="field" /></label>
-            <label htmlFor="date" className="grid gap-1.5"><span className="label">Date</span><input id="date" name="date" type="date" defaultValue={draft.date ?? ""} required min={today || undefined} className="field" /></label>
-            <label htmlFor="budget" className="grid gap-1.5"><span className="label">Budget</span><input id="budget" name="budget" inputMode="numeric" type="number" defaultValue={draft.budget ?? ""} required min={1} max={10_000_000} step={1} className="field font-mono" /></label>
-            <div className="grid gap-1.5">
-              <label htmlFor="currency" className="label">Currency</label>
-              <input id="currency" name="currency" defaultValue={draft.currency ?? "MYR"} maxLength={3} pattern="[A-Za-z]{3}" title="Three-letter currency code, such as MYR or USD" aria-describedby="currency-hint" autoComplete="off" className="field font-mono uppercase" />
-              <span id="currency-hint" className="text-sm">3-letter ISO code, such as MYR or USD.</span>
-            </div>
-            <label htmlFor="guests" className="grid gap-1.5"><span className="label">Guests</span><input id="guests" name="guests" inputMode="numeric" type="number" defaultValue={draft.guests ?? ""} required min={1} max={100_000} step={1} className="field font-mono" /></label>
-            <label htmlFor="notes" className="grid gap-1.5 sm:col-span-2"><span className="label">Notes <span className="font-normal">(optional)</span></span><textarea id="notes" name="notes" defaultValue={draft.notes ?? ""} maxLength={500} rows={2} placeholder="Venue, start time, theme, dietary needs" className="field" /></label>
-            <button type="submit" disabled={running} aria-busy={running} className="btn btn-primary sm:col-span-2 text-lg">
-              {running ? (active ? `${AGENTS[active].name} is working…` : "Starting the agents…") : "Plan my event"}
-            </button>
-          </form>
+          <EventForm formRef={formRef} draft={draft} running={running} active={active} onSubmit={onSubmit} />
         </div>
 
         <p role="status" aria-live="polite" className="sr-only">{progress}</p>
@@ -166,63 +104,32 @@ export default function Home() {
           </p>
         )}
 
-        {done?.type === "done" && (
+        {result && (
           <section className="grid gap-6" aria-labelledby="plan-title" aria-busy={running}>
             <h2 id="plan-title" ref={planHeadingRef} tabIndex={-1} className="font-display text-4xl tracking-[-0.02em]">Your plan</h2>
-            <Stats result={done.result} rounds={rounds} currency={currency} guests={request?.guests} />
-            {done.result.review.verdict === "revise" && (
+            <Stats result={result} rounds={rounds} currency={currency} guests={request?.guests} />
+            {result.review.verdict === "revise" && (
               <p className="border-2 border-ink bg-signal/40 p-4">
-                Some issues are still open{done.result.stoppedEarly ? ", because the run stopped early to stay within the time limit" : " after the last review round"}. They&apos;re listed under &quot;How the agents worked&quot; below.
+                Some issues are still open{result.stoppedEarly ? ", because the run stopped early to stay within the time limit" : " after the last review round"}. They&apos;re listed under &quot;How the agents worked&quot; below.
               </p>
             )}
-            {done.result.review.risks.length > 0 && (
+            {result.review.risks.length > 0 && (
               <div className="border-2 border-ink bg-alarm/20 p-4" role="region" aria-labelledby="risks-title">
                 <h3 id="risks-title" className="font-bold">Risks to keep an eye on</h3>
-                <ul className="mt-2 list-disc space-y-1 pl-5">{done.result.review.risks.map((r, i) => <li key={i}>{r}</li>)}</ul>
+                <ul className="mt-2 list-disc space-y-1 pl-5">{result.review.risks.map((r, i) => <li key={i}>{r}</li>)}</ul>
               </div>
             )}
-            {/* Per-guest cost is already in the strip above. */}
-            {done.result.warnings.filter((w) => !w.startsWith("Total budget per guest")).length > 0 && (
+            {warnings.length > 0 && (
               <ul className="list-disc space-y-1 pl-5 text-sm">
-                {done.result.warnings.filter((w) => !w.startsWith("Total budget per guest")).map((w) => <li key={w}>{w}</li>)}
+                {warnings.map((w) => <li key={w}>{w}</li>)}
               </ul>
             )}
-            <PlanView plan={done.result.plan} currency={currency} />
+            <PlanView plan={result.plan} currency={currency} />
           </section>
         )}
 
         {(running || events.some((e) => e.type !== "status")) && events.length > 0 && (
-          // The plan is the output; the agents' back-and-forth stays one click away.
-          // The heading sits outside <summary>, which some screen readers flatten to plain text.
-          <section aria-labelledby="timeline-title" aria-busy={running} className="panel p-5 sm:p-6">
-          <h2 id="timeline-title" className="font-display text-2xl">How the agents worked</h2>
-          <details className="mt-3" open={running || undefined}>
-            <summary className="cursor-pointer font-medium underline underline-offset-4">Show or hide the agent steps</summary>
-            <ol className="mt-5 grid gap-5 border-l-2 border-ink pl-5" aria-label="Agent timeline">
-              {events.map((ev, i) => {
-                if (ev.type === "steps") return (
-                  <li key={i} className="grid gap-2"><p className="flex items-center gap-2"><AgentChip id="mastermind" /> split the work into steps</p><StepsView steps={ev.steps} /></li>
-                );
-                if (ev.type === "plan") return (
-                  <li key={i}><p className="flex items-center gap-2"><AgentChip id="workhorse" /> built plan version {ev.round + 1}</p></li>
-                );
-                if (ev.type === "review") return (
-                  <li key={i} className="grid gap-2">
-                    <p className="flex flex-wrap items-center gap-2">
-                      <AgentChip id="devils-advocate" /> round {ev.round + 1}:{" "}
-                      <strong>{ev.review.verdict === "pass" ? "passed" : "sent it back"}</strong>
-                    </p>
-                    <ReviewView review={ev.review} />
-                  </li>
-                );
-                return null;
-              })}
-              {active && (
-                <li className="motion-safe:animate-pulse"><p className="flex items-center gap-2"><AgentChip id={active} /> is working…</p></li>
-              )}
-            </ol>
-          </details>
-          </section>
+          <Timeline events={events} running={running} active={active} />
         )}
       </main>
 
