@@ -13,7 +13,7 @@
   --color-alarm: #f06a5a;
   --font-display: var(--font-archivo-black);
   --font-sans: var(--font-dm-sans);
-  --font-mono: var(--font-jetbrains);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; /* system stack: one less font download */
 }
 
 /* Light theme only: every colour below is chosen against paper. */
