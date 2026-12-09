@@ -1,3 +1,5 @@
+> For coding agents working on this repo only; not part of the submission. See README.md.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

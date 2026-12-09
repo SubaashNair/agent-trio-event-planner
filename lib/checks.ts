@@ -47,7 +47,8 @@ function checkSchedule(plan: Plan): Failure[] {
     section: "schedule",
     problem: `"${s.activity}" (${s.start} to ${s.end}) needs valid HH:MM times with start before end, on the same day.`,
   }));
-  const sorted = [...plan.schedule].filter((s) => !bad.includes(s)).sort((a, b) => a.start.localeCompare(b.start));
+  const badSet = new Set(bad);
+  const sorted = [...plan.schedule].filter((s) => !badSet.has(s)).sort((a, b) => a.start.localeCompare(b.start));
   // Compare each slot with the latest-ending slot so far, so one long slot catches every slot inside it.
   let latest = sorted[0];
   for (const cur of sorted.slice(1)) {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { TrioEvent } from "@/lib/trio";
 import type { EventDraft } from "@/lib/schemas";
 import { Describe } from "./describe";
@@ -54,6 +54,7 @@ export default function Home() {
   const [draft, setDraft] = useState<EventDraft>({}); // from Describe; the fields below stay editable
   const today = useToday();
   const formRef = useRef<HTMLFormElement>(null);
+  const planHeadingRef = useRef<HTMLHeadingElement>(null);
   const busy = useRef(false); // a ref, not state: the dictation handler calls runPlan from an older render
 
   /** A new draft fills what it heard; anything it did not hear keeps what is already in the fields. */
@@ -128,6 +129,12 @@ export default function Home() {
 
   const done = events.find((e) => e.type === "done");
   const lastStatus = [...events].reverse().find((e) => e.type === "status");
+  const doneResult = done?.type === "done" ? done.result : undefined;
+
+  // When a run finishes, move focus to the plan so keyboard and screen reader users land on it.
+  useEffect(() => {
+    if (doneResult) planHeadingRef.current?.focus();
+  }, [doneResult]);
 
   const active = running && lastStatus?.type === "status" ? lastStatus.agent : undefined;
   const rounds = events.filter((e) => e.type === "review").length;
@@ -191,7 +198,7 @@ export default function Home() {
             <label htmlFor="guests" className="grid gap-1.5"><span className="label">Guests</span><input id="guests" name="guests" inputMode="numeric" type="number" defaultValue={draft.guests ?? ""} required min={1} max={100_000} step={1} className="field font-mono" /></label>
             <label htmlFor="notes" className="grid gap-1.5 sm:col-span-2"><span className="label">Notes <span className="font-normal">(optional)</span></span><textarea id="notes" name="notes" defaultValue={draft.notes ?? ""} maxLength={500} rows={2} placeholder="Venue, start time, theme, dietary needs" className="field" /></label>
             <button type="submit" disabled={running} aria-busy={running} className="btn btn-primary sm:col-span-2 text-lg">
-              {running ? `${active ? AGENTS[active].name : "Starting"} is working…` : "Plan my event"}
+              {running ? (active ? `${AGENTS[active].name} is working…` : "Starting the agents…") : "Plan my event"}
             </button>
           </form>
         </div>
@@ -206,7 +213,7 @@ export default function Home() {
 
         {done?.type === "done" && (
           <section className="grid gap-6" aria-labelledby="plan-title" aria-busy={running}>
-            <h2 id="plan-title" className="font-display text-4xl tracking-[-0.02em]">Your plan</h2>
+            <h2 id="plan-title" ref={planHeadingRef} tabIndex={-1} className="font-display text-4xl tracking-[-0.02em]">Your plan</h2>
             <Stats result={done.result} rounds={rounds} currency={currency} guests={request?.guests} />
             {done.result.review.verdict === "revise" && (
               <p className="border-2 border-ink bg-signal/40 p-4">

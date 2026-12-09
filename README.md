@@ -1,5 +1,9 @@
 # AI Event Planner: The Agent Trio
 
+[![CI](https://github.com/SubaashNair/agent-trio-event-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/SubaashNair/agent-trio-event-planner/actions/workflows/ci.yml)
+
+**Live demo:** https://agent-trio-event-planner-one.vercel.app/
+
 Built for **PromptWars x Syntax Squad** (Hack2skill, 9 December 2026).
 
 Describe your event in plain words, typed or dictated ("a college fest next Saturday for 200 people, budget five thousand ringgit"), and an Intake step fills in the type, date, budget and guest count for you to check. While dictating, say "done" to finish: the app fills the details and starts planning by itself. You can also type the details directly. Three AI agents work as a team to produce a **schedule**, a **budget split** and a **checklist**, and the finished plan is shown first, with the agents' back-and-forth one click away under "How the agents worked".
@@ -156,7 +160,14 @@ JSON shape (use null for anything the user did not say):
 
 The API key stays on the server. Model calls go to the OpenCode Go endpoint with the app's own user agent (`ai-event-planner/1.0`) and one `x-opencode-session` ID per planning run, as OpenCode's client rules ask.
 
-[![CI](https://github.com/SubaashNair/agent-trio-event-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/SubaashNair/agent-trio-event-planner/actions/workflows/ci.yml)
+## Efficiency
+
+- Progress streams to the browser as NDJSON, so each agent's output shows as soon as it lands.
+- Closing the tab aborts the request and cancels the remaining model calls.
+- Budget totals that don't add up are fixed in code instead of spending a model retry.
+- Each Intake field parses with `.catch(null)`, so one unreadable field doesn't trigger a repair call.
+- The OpenCode Go usage check is cached rather than fetched on every request.
+- Review rounds that can't finish before the run deadline are skipped instead of started.
 
 ## Problem statement alignment
 
@@ -265,6 +276,5 @@ Next.js 16 (App Router) · TypeScript · Tailwind · Zod · OpenCode Go (`glm-5.
 | `.github/workflows/ci.yml` | CI: lint, typecheck, tests and build |
 | `.env.example` | Names of the environment variables (no values) |
 | `PROMPTS.md` | Prompt change log |
-| `REVIEW.md` | Code review findings and their status |
 | `AGENTS.md` | Notes for AI coding agents |
 | `public/*.svg` | Default Next.js assets, not used by the app |

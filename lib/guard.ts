@@ -22,7 +22,7 @@ export const configFromEnv = (env: Record<string, string | undefined> = process.
 const HOUR_MS = 60 * 60 * 1000;
 const PRUNE_ABOVE_IPS = 1_000;
 
-// ponytail: in-memory state is per serverless instance, so limits are per instance.
+// NOTE: in-memory state is per serverless instance, so limits are per instance.
 // For a hard global cap add a Vercel Firewall rate-limit rule on /api/plan (or Upstash Redis).
 /** In-memory abuse guard: `check` enforces the demo window and per-IP hourly rate, `takeRun` the daily cap. */
 export function createGuard() {
@@ -113,7 +113,7 @@ async function fetchVerdict(fetchFn: typeof fetch, key: string, maxMonthlyPercen
   }
 }
 
-// ponytail: fails open when the usage endpoint is down, since the Go allowance is still the hard ceiling.
+// NOTE: fails open when the usage endpoint is down, since the Go allowance is still the hard ceiling.
 // Fail closed instead if you turn on Extra Usage. The 60s cache means a burst can overshoot the cap slightly.
 // Only real readings are cached, so a transient failure is retried on the next request.
 /** Usage-meter check with a 60s cache. Returns `{ ok: true }` when there is no key or the meters can't be read. */

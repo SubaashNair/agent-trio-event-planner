@@ -99,7 +99,7 @@ summary {
     box-shadow: 1px 1px 0 var(--color-ink);
   }
   .btn:disabled {
-    opacity: 0.45;
+    opacity: 0.6;
     box-shadow: none;
     cursor: not-allowed;
   }
@@ -150,5 +150,17 @@ summary {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Windows High Contrast / forced colors: keep control and panel edges visible. */
+@media (forced-colors: active) {
+  .field,
+  .chip,
+  .panel {
+    border: 1px solid CanvasText;
+  }
+  .btn {
+    border: 1px solid ButtonText;
   }
 }
