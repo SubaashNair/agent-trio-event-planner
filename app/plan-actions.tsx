@@ -23,9 +23,15 @@ export function PlanActions({ plan, request, onClear }: PlanActionsProps) {
   };
   return (
     <div className="print-hide flex flex-wrap items-center gap-3">
-      <button type="button" onClick={() => window.print()} className="btn">Print</button>
-      <button type="button" onClick={downloadIcs} className="btn">Add schedule to calendar (.ics)</button>
-      <button type="button" onClick={onClear} className="btn">Clear saved plan</button>
+      <button type="button" onClick={() => window.print()} className="btn">
+        Print
+      </button>
+      <button type="button" onClick={downloadIcs} className="btn">
+        Add schedule to calendar (.ics)
+      </button>
+      <button type="button" onClick={onClear} className="btn">
+        Clear saved plan
+      </button>
     </div>
   );
 }

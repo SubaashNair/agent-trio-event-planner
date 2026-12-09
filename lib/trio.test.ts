@@ -63,11 +63,21 @@ const plan = {
   checklist: [{ task: "Book venue", dueBy: "2099-11-01", owner: null }],
 };
 const pass = { verdict: "pass", issues: [], risks: ["Rain"] };
-const revise = { verdict: "revise", issues: [{ severity: "medium", section: "schedule", problem: "p", fix: "f" }], risks: [] };
+const revise = {
+  verdict: "revise",
+  issues: [{ severity: "medium", section: "schedule", problem: "p", fix: "f" }],
+  risks: [],
+};
 
 function run(deadlineMs: number) {
   const events: TrioEvent[] = [];
-  const result = runTrio({ input, today, emit: (e) => events.push(e), signal: new AbortController().signal, deadline: Date.now() + deadlineMs });
+  const result = runTrio({
+    input,
+    today,
+    emit: (e) => events.push(e),
+    signal: new AbortController().signal,
+    deadline: Date.now() + deadlineMs,
+  });
   return { events, result };
 }
 
@@ -87,7 +97,10 @@ test("runTrio sends the plan back once, then passes", async () => {
   const r = await result;
   assert.equal(r.review.verdict, "pass");
   assert.equal(callCount, 5);
-  assert.deepEqual(events.filter((e) => e.type === "plan").map((e) => (e as { round: number }).round), [0, 1]);
+  assert.deepEqual(
+    events.filter((e) => e.type === "plan").map((e) => (e as { round: number }).round),
+    [0, 1],
+  );
 });
 
 test("runTrio stops early when too little time is left for a fix round", async () => {
@@ -106,6 +119,9 @@ test("runTrio stops at the fix-round limit with the plan still at 'revise'", asy
   assert.equal(r.review.verdict, "revise");
   assert.equal(r.stoppedEarly, false, "the round limit, not time, ended the run");
   assert.equal(callCount, 7); // Mastermind + 3 x (Workhorse + Devil's Advocate)
-  assert.deepEqual(events.filter((e) => e.type === "review").map((e) => (e as { round: number }).round), [0, 1, 2]);
+  assert.deepEqual(
+    events.filter((e) => e.type === "review").map((e) => (e as { round: number }).round),
+    [0, 1, 2],
+  );
   assert.equal(events.at(-1)?.type, "done");
 });

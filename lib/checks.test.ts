@@ -50,14 +50,24 @@ test("catches sum, contingency, overlap, bad time and dates", () => {
 });
 
 test("food share outside 15 to 60% is a warning, not a failure", () => {
-  const plan = { ...good, budget: [{ category: "Catering", amount: 100, note: "" }, { category: "Venue", amount: 820, note: "" }, { category: "Contingency", amount: 80, note: "" }] };
+  const plan = {
+    ...good,
+    budget: [
+      { category: "Catering", amount: 100, note: "" },
+      { category: "Venue", amount: 820, note: "" },
+      { category: "Contingency", amount: 80, note: "" },
+    ],
+  };
   const c = runChecks(plan, input, today);
   assert.equal(c.ok, true);
   assert.ok(c.warnings.some((w) => w.includes("Food is 10%")));
 });
 
 const amountOf = (p: Plan, cat: string) => p.budget.find((l) => l.category === cat)?.amount;
-const withVenue = (amount: number): Plan => ({ ...good, budget: good.budget.map((l) => (l.category === "Venue" ? { ...l, amount } : l)) });
+const withVenue = (amount: number): Plan => ({
+  ...good,
+  budget: good.budget.map((l) => (l.category === "Venue" ? { ...l, amount } : l)),
+});
 
 test("fixBudgetSum: small drift goes to Contingency, without mutating", () => {
   const off = withVenue(410); // sum 990
@@ -73,7 +83,10 @@ test("fixBudgetSum keeps Contingency within 5 to 10% (live run pushed it to 13%)
   assert.equal(amountOf(fixed, "Food"), 530); // rest goes to the largest other line
   assert.equal(runChecks(fixed, input, today).ok, true);
 
-  const over = fixBudgetSum({ ...good, budget: good.budget.map((l) => (l.category === "Contingency" ? { ...l, amount: 30 } : l)) }, 1000); // 3%, sum 950
+  const over = fixBudgetSum(
+    { ...good, budget: good.budget.map((l) => (l.category === "Contingency" ? { ...l, amount: 30 } : l)) },
+    1000,
+  ); // 3%, sum 950
   assert.equal(amountOf(over, "Contingency"), 80);
   assert.equal(runChecks(over, input, today).ok, true);
 });
@@ -156,7 +169,11 @@ test("extractJson: prose braces, strings with braces, think tags, several blocks
 
 test("quota: monthly cap, rate-limited window, cache, fail open", async () => {
   const meters = (monthly: number, rolling = "ok") => ({
-    usage: { rolling: { status: rolling, percent: 10 }, weekly: { status: "ok", percent: 20 }, monthly: { status: "ok", percent: monthly } },
+    usage: {
+      rolling: { status: rolling, percent: 10 },
+      weekly: { status: "ok", percent: 20 },
+      monthly: { status: "ok", percent: monthly },
+    },
   });
   let calls = 0;
   const serve = (body: unknown, status = 200) =>
@@ -183,8 +200,17 @@ test("quota: monthly cap, rate-limited window, cache, fail open", async () => {
 test("quota: no key skips the call; failures are not cached (BUG-12)", async () => {
   let calls = 0;
   let healthy = false;
-  const meters = { usage: { rolling: { status: "ok", percent: 1 }, weekly: { status: "ok", percent: 1 }, monthly: { status: "ok", percent: 90 } } };
-  const flaky = (async () => (calls++, healthy ? Response.json(meters) : new Response("down", { status: 503 }))) as unknown as typeof fetch;
+  const meters = {
+    usage: {
+      rolling: { status: "ok", percent: 1 },
+      weekly: { status: "ok", percent: 1 },
+      monthly: { status: "ok", percent: 90 },
+    },
+  };
+  const flaky = (async () => (
+    calls++,
+    healthy ? Response.json(meters) : new Response("down", { status: 503 })
+  )) as unknown as typeof fetch;
   const q = createQuota(flaky);
   assert.equal((await q(undefined, 50, 0)).ok, true);
   assert.equal(calls, 0);
@@ -209,9 +235,27 @@ test(".env.example never holds a real key (it is committed)", async () => {
 });
 
 test("EventDraft: keeps good fields, nulls bad ones without failing", () => {
-  const d = EventDraft.parse({ eventType: "College fest", date: "2026-02-31", budget: 5000, currency: "rm", guests: "many", notes: " outdoors " });
-  assert.deepEqual(d, { eventType: "College fest", date: null, budget: 5000, currency: null, guests: null, notes: "outdoors" });
+  const d = EventDraft.parse({
+    eventType: "College fest",
+    date: "2026-02-31",
+    budget: 5000,
+    currency: "rm",
+    guests: "many",
+    notes: " outdoors ",
+  });
+  assert.deepEqual(d, {
+    eventType: "College fest",
+    date: null,
+    budget: 5000,
+    currency: null,
+    guests: null,
+    notes: "outdoors",
+  });
   assert.deepEqual(EventDraft.parse({ date: "2026-12-20", currency: "myr" }), { date: "2026-12-20", currency: "MYR" });
-  assert.deepEqual(EventDraft.parse({ budget: "5000", guests: "200", notes: null }), { budget: 5000, guests: 200, notes: null });
+  assert.deepEqual(EventDraft.parse({ budget: "5000", guests: "200", notes: null }), {
+    budget: 5000,
+    guests: 200,
+    notes: null,
+  });
   assert.deepEqual(EventDraft.parse({ budget: "", guests: 0 }), { budget: null, guests: null });
 });

@@ -47,7 +47,8 @@ after(() => {
 });
 
 function mockFetch(replies: unknown[]) {
-  globalThis.fetch = (async () => Response.json({ choices: [{ message: { content: JSON.stringify(replies.shift() ?? {}) } }] })) as typeof fetch;
+  globalThis.fetch = (async () =>
+    Response.json({ choices: [{ message: { content: JSON.stringify(replies.shift() ?? {}) } }] })) as typeof fetch;
 }
 
 let ip = 0;
@@ -74,10 +75,15 @@ const planReply = {
 
 test("/api/plan streams NDJSON events ending in done", async () => {
   mockFetch([steps, planReply, { verdict: "pass", issues: [], risks: [] }]);
-  const res = await plan.POST(post({ eventType: "College fest", date: "2099-12-20", budget: 5000, currency: "MYR", guests: 200, notes: "" }));
+  const res = await plan.POST(
+    post({ eventType: "College fest", date: "2099-12-20", budget: 5000, currency: "MYR", guests: 200, notes: "" }),
+  );
   assert.equal(res.status, 200);
   assert.match(res.headers.get("content-type") ?? "", /application\/x-ndjson/);
-  const events = (await res.text()).trim().split("\n").map((l) => JSON.parse(l) as { type: string });
+  const events = (await res.text())
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l) as { type: string });
   assert.deepEqual(events.map((e) => e.type).slice(0, 2), ["status", "steps"]);
   assert.equal(events.at(-1)?.type, "done");
 });
@@ -102,7 +108,9 @@ test("/api/intake returns 422 when no field could be extracted", async () => {
 });
 
 test("/api/intake clears a date in the past and keeps the other fields", async () => {
-  mockFetch([{ eventType: "Birthday party", date: "2001-03-04", budget: 800, currency: "MYR", guests: 20, notes: null }]);
+  mockFetch([
+    { eventType: "Birthday party", date: "2001-03-04", budget: 800, currency: "MYR", guests: 20, notes: null },
+  ]);
   const res = await intake.POST(post({ text: "A birthday party for 20 on 4 March 2001, budget 800." }));
   assert.equal(res.status, 200);
   const j = (await res.json()) as { data: { date: string | null; guests: number } };

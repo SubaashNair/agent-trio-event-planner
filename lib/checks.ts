@@ -53,7 +53,10 @@ function checkSchedule(plan: Plan): Failure[] {
   let latest = sorted[0];
   for (const cur of sorted.slice(1)) {
     if (cur.start < latest.end) {
-      failures.push({ section: "schedule", problem: `"${latest.activity}" (ends ${latest.end}) overlaps "${cur.activity}" (starts ${cur.start}).` });
+      failures.push({
+        section: "schedule",
+        problem: `"${latest.activity}" (ends ${latest.end}) overlaps "${cur.activity}" (starts ${cur.start}).`,
+      });
     }
     if (cur.end > latest.end) latest = cur;
   }
@@ -77,7 +80,8 @@ function warn(plan: Plan, input: Input): string[] {
   const share = food / input.budget;
   const warnings = [`Total budget per guest: ${input.currency} ${perGuest}.`];
   if (food === 0) warnings.push("No food or catering line in the budget.");
-  else if (share < FOOD_MIN || share > FOOD_MAX) warnings.push(`Food is ${pct(share)} of the budget (usual range 15 to 60%).`);
+  else if (share < FOOD_MIN || share > FOOD_MAX)
+    warnings.push(`Food is ${pct(share)} of the budget (usual range 15 to 60%).`);
   return warnings;
 }
 
@@ -101,7 +105,10 @@ export function fixBudgetSum(plan: Plan, total: number): Plan {
   const ci = lines.findIndex((l) => CONTINGENCY.test(l.category));
   if (ci === -1) {
     if (diff <= 0) return plan; // can't fix by adding a line; the check will send it back
-    return { ...plan, budget: [...lines, { category: "Contingency", amount: diff, note: "Added to balance the total." }] };
+    return {
+      ...plan,
+      budget: [...lines, { category: "Contingency", amount: diff, note: "Added to balance the total." }],
+    };
   }
 
   const wanted = lines[ci].amount + diff;

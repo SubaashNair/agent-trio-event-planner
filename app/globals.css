@@ -13,7 +13,8 @@
   --color-alarm: #f06a5a;
   --font-display: var(--font-archivo-black);
   --font-sans: var(--font-dm-sans);
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; /* system stack: one less font download */
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; /* system stack: one less font download */
 }
 
 /* Light theme only: every colour below is chosen against paper. */
@@ -91,7 +92,9 @@ summary {
     padding: 0.65rem 1.25rem;
     font-weight: 700;
     box-shadow: 4px 4px 0 var(--color-ink);
-    transition: transform 80ms ease, box-shadow 80ms ease;
+    transition:
+      transform 80ms ease,
+      box-shadow 80ms ease;
   }
   /* The press: the button drops into its shadow. */
   .btn:active:not(:disabled) {

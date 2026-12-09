@@ -26,7 +26,8 @@ export function parseSaved(raw: string | null): SavedPlan | null {
   if (!isObj(v) || !isObj(v.result) || !isObj(v.request) || typeof v.currency !== "string") return null;
   const { plan, review, warnings } = v.result;
   if (!isObj(plan) || !isObj(review) || !Array.isArray(warnings)) return null;
-  if (!["schedule", "budget", "checklist"].every((k) => Array.isArray(plan[k])) || !Array.isArray(review.risks)) return null;
+  if (!["schedule", "budget", "checklist"].every((k) => Array.isArray(plan[k])) || !Array.isArray(review.risks))
+    return null;
   const ticks = Array.isArray(v.ticks) ? v.ticks.filter((t): t is number => Number.isInteger(t)) : [];
   const rounds = typeof v.rounds === "number" ? v.rounds : 0;
   return { ...(v as unknown as SavedPlan), rounds, ticks };

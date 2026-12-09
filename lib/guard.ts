@@ -61,7 +61,12 @@ export function createGuard() {
     const count = day.key === dayKey ? day.count : 0;
     if (count >= cfg.maxRunsPerDay) {
       const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-      return { ok: false, status: 429, error: "Daily limit reached. Try again tomorrow.", retryAfter: Math.max(1, Math.ceil((midnight - now.getTime()) / 1000)) };
+      return {
+        ok: false,
+        status: 429,
+        error: "Daily limit reached. Try again tomorrow.",
+        retryAfter: Math.max(1, Math.ceil((midnight - now.getTime()) / 1000)),
+      };
     }
     day = { key: dayKey, count: count + 1 };
     return { ok: true };
@@ -76,7 +81,9 @@ export function createGuard() {
  * off Vercel a client can set it to dodge the per-IP limit.
  */
 export function clientIp(req: Request): string {
-  return req.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip")?.trim() || "unknown";
+  return (
+    req.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip")?.trim() || "unknown"
+  );
 }
 
 // Global cap. Go's usage meters are shared by every instance, unlike the counters above.
@@ -101,7 +108,11 @@ export function quotaVerdict(usage: Usage, maxMonthlyPercent: number): GuardResu
 }
 
 /** The verdict from Go's meters, or null when they couldn't be read (caller fails open). */
-async function fetchVerdict(fetchFn: typeof fetch, key: string, maxMonthlyPercent: number): Promise<GuardResult | null> {
+async function fetchVerdict(
+  fetchFn: typeof fetch,
+  key: string,
+  maxMonthlyPercent: number,
+): Promise<GuardResult | null> {
   try {
     const res = await fetchFn(USAGE_URL, {
       headers: { authorization: `Bearer ${key}` },
@@ -123,7 +134,11 @@ async function fetchVerdict(fetchFn: typeof fetch, key: string, maxMonthlyPercen
 export function createQuota(fetchFn: typeof fetch = fetch) {
   let cached: { at: number; result: GuardResult } | undefined;
 
-  return async function quota(key: string | undefined, maxMonthlyPercent: number, now = Date.now()): Promise<GuardResult> {
+  return async function quota(
+    key: string | undefined,
+    maxMonthlyPercent: number,
+    now = Date.now(),
+  ): Promise<GuardResult> {
     if (!key) return { ok: true }; // no key: llm.ts reports the clear "missing key" error instead
     if (cached && now - cached.at < USAGE_CACHE_MS) return cached.result;
     const result = await fetchVerdict(fetchFn, key, maxMonthlyPercent);

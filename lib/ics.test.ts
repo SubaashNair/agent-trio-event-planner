@@ -63,6 +63,10 @@ test("scheduleToIcs: CRLF lines, floating times, UID and DTSTAMP, escaped summar
 });
 
 test("scheduleToIcs: month-end rollover", () => {
-  const ics = scheduleToIcs(plan([{ start: "22:00", end: "02:00", activity: "x" }]), { date: "2030-12-31", title: "NYE", now: NOW });
+  const ics = scheduleToIcs(plan([{ start: "22:00", end: "02:00", activity: "x" }]), {
+    date: "2030-12-31",
+    title: "NYE",
+    now: NOW,
+  });
   assert.ok(ics.includes("DTEND:20310101T020000"));
 });

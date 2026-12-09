@@ -35,7 +35,11 @@ afterEach(() => {
   for (const k of ENV_KEYS) setEnv(k, savedEnv[k]);
 });
 
-const ctx = (): CallContext => ({ signal: new AbortController().signal, deadline: Date.now() + 30_000, sessionId: "s1" });
+const ctx = (): CallContext => ({
+  signal: new AbortController().signal,
+  deadline: Date.now() + 30_000,
+  sessionId: "s1",
+});
 
 test("chatJSON parses a valid reply on the first call", async () => {
   mockFetch(['Sure: {"n": 3}']);
@@ -55,21 +59,33 @@ test("chatJSON repairs once with the schema error", async () => {
 
 test("chatJSON throws AgentError when the reply is invalid twice", async () => {
   mockFetch(["no json here", '{"m": 1}']);
-  await assert.rejects(chatJSON(Shape, "sys", "user", ctx()), (e) => e instanceof AgentError && /invalid JSON twice/.test(e.message));
+  await assert.rejects(
+    chatJSON(Shape, "sys", "user", ctx()),
+    (e) => e instanceof AgentError && /invalid JSON twice/.test(e.message),
+  );
 });
 
 test("chatJSON reports an HTTP failure as AgentError", async () => {
   mockFetch([500]);
-  await assert.rejects(chatJSON(Shape, "sys", "user", ctx()), (e) => e instanceof AgentError && /HTTP 500/.test(e.message));
+  await assert.rejects(
+    chatJSON(Shape, "sys", "user", ctx()),
+    (e) => e instanceof AgentError && /HTTP 500/.test(e.message),
+  );
 });
 
 test("chatJSON refuses to call without a key or model", async () => {
   mockFetch(['{"n": 1}']);
   setEnv("OPENCODE_API_KEY", undefined);
-  await assert.rejects(chatJSON(Shape, "sys", "user", ctx()), (e) => e instanceof AgentError && e.message === NOT_CONFIGURED && !/OPENCODE/.test(e.message));
+  await assert.rejects(
+    chatJSON(Shape, "sys", "user", ctx()),
+    (e) => e instanceof AgentError && e.message === NOT_CONFIGURED && !/OPENCODE/.test(e.message),
+  );
   setEnv("OPENCODE_API_KEY", "test-key");
   setEnv("OPENCODE_MODEL", "");
-  await assert.rejects(chatJSON(Shape, "sys", "user", ctx()), (e) => e instanceof AgentError && e.message === NOT_CONFIGURED);
+  await assert.rejects(
+    chatJSON(Shape, "sys", "user", ctx()),
+    (e) => e instanceof AgentError && e.message === NOT_CONFIGURED,
+  );
   assert.equal(calls.length, 0);
 });
 
@@ -77,14 +93,21 @@ test("chatJSON reports a per-call timeout as AgentError", async () => {
   calls = [];
   // Never answers; only the timeout signal (deadline ~1.2s away) ends the call.
   globalThis.fetch = ((_url: string | URL | Request, init?: RequestInit) =>
-    new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)))) as typeof fetch;
+    new Promise((_resolve, reject) =>
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)),
+    )) as typeof fetch;
   const short: CallContext = { ...ctx(), deadline: Date.now() + 1_200 };
-  await assert.rejects(chatJSON(Shape, "sys", "user", short), (e) => e instanceof AgentError && /longer than 1s/.test(e.message));
+  await assert.rejects(
+    chatJSON(Shape, "sys", "user", short),
+    (e) => e instanceof AgentError && /longer than 1s/.test(e.message),
+  );
 });
 
 test("chatJSON passes a client abort through, not as AgentError", async () => {
   globalThis.fetch = ((_url: string | URL | Request, init?: RequestInit) =>
-    new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)))) as typeof fetch;
+    new Promise((_resolve, reject) =>
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)),
+    )) as typeof fetch;
   const ac = new AbortController();
   const p = chatJSON(Shape, "sys", "user", { ...ctx(), signal: ac.signal });
   ac.abort();
@@ -93,13 +116,19 @@ test("chatJSON passes a client abort through, not as AgentError", async () => {
 
 test("chatJSON gives up before calling when less than a second is left", async () => {
   mockFetch(['{"n": 1}']);
-  await assert.rejects(chatJSON(Shape, "sys", "user", { ...ctx(), deadline: Date.now() + 500 }), (e) => e instanceof AgentError && /Ran out of time/.test(e.message));
+  await assert.rejects(
+    chatJSON(Shape, "sys", "user", { ...ctx(), deadline: Date.now() + 500 }),
+    (e) => e instanceof AgentError && /Ran out of time/.test(e.message),
+  );
   assert.equal(calls.length, 0);
 });
 
 test("chatJSON reports a non-JSON HTTP body as AgentError", async () => {
   globalThis.fetch = (async () => new Response("<html>Bad gateway</html>", { status: 200 })) as typeof fetch;
-  await assert.rejects(chatJSON(Shape, "sys", "user", ctx()), (e) => e instanceof AgentError && /non-JSON HTTP response/.test(e.message));
+  await assert.rejects(
+    chatJSON(Shape, "sys", "user", ctx()),
+    (e) => e instanceof AgentError && /non-JSON HTTP response/.test(e.message),
+  );
 });
 
 test("chatJSON treats a reply without choices[0].message.content as empty and repairs", async () => {

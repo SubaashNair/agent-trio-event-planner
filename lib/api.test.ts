@@ -62,8 +62,16 @@ test("/api/plan rejects invalid JSON, invalid input, past dates and oversize bod
   await expectError(await plan.POST(post("{not json")), 400, "Body must be JSON.");
   await expectError(await plan.POST(post(JSON.stringify({ ...event, budget: -5 }))), 400, /budget/);
   await expectError(await plan.POST(post(JSON.stringify({ ...event, date: "2026-02-31" }))), 400, /real date/);
-  await expectError(await plan.POST(post(JSON.stringify({ ...event, date: "2000-01-01" }))), 400, "The event date is in the past.");
-  await expectError(await plan.POST(post(JSON.stringify({ ...event, notes: "x".repeat(9000) }))), 413, "Request too large.");
+  await expectError(
+    await plan.POST(post(JSON.stringify({ ...event, date: "2000-01-01" }))),
+    400,
+    "The event date is in the past.",
+  );
+  await expectError(
+    await plan.POST(post(JSON.stringify({ ...event, notes: "x".repeat(9000) }))),
+    413,
+    "Request too large.",
+  );
 });
 
 test("/api/intake rejects invalid JSON, too-short text and oversize bodies", async () => {
@@ -75,7 +83,11 @@ test("/api/intake rejects invalid JSON, too-short text and oversize bodies", asy
 
 test("/api/plan rate-limits one IP after the hourly allowance", async () => {
   const same = () =>
-    new Request("http://localhost/api/plan", { method: "POST", headers: { "x-vercel-forwarded-for": "10.9.9.9" }, body: "{" });
+    new Request("http://localhost/api/plan", {
+      method: "POST",
+      headers: { "x-vercel-forwarded-for": "10.9.9.9" },
+      body: "{",
+    });
   const limit = Number(GUARD_ENV.RATE_LIMIT_PER_HOUR);
   for (let i = 0; i < limit; i++) assert.equal((await plan.POST(same())).status, 400);
   const limited = await plan.POST(same());
@@ -90,18 +102,38 @@ test("both routes refuse a cross-site Origin with 403 before the guard, and allo
       headers: { "content-type": "application/json", origin, host, "x-vercel-forwarded-for": `10.1.0.${++ip}` },
       body: "{",
     });
-  await expectError(await plan.POST(withOrigin("https://evil.example", "app.example.com")), 403, "Cross-site requests are not allowed.");
-  await expectError(await intake.POST(withOrigin("https://evil.example", "app.example.com")), 403, "Cross-site requests are not allowed.");
+  await expectError(
+    await plan.POST(withOrigin("https://evil.example", "app.example.com")),
+    403,
+    "Cross-site requests are not allowed.",
+  );
+  await expectError(
+    await intake.POST(withOrigin("https://evil.example", "app.example.com")),
+    403,
+    "Cross-site requests are not allowed.",
+  );
   // Same host passes the check and reaches the body parsing.
-  await expectError(await plan.POST(withOrigin("https://app.example.com", "app.example.com")), 400, "Body must be JSON.");
-  await expectError(await intake.POST(withOrigin("https://app.example.com", "app.example.com")), 400, "Body must be JSON.");
+  await expectError(
+    await plan.POST(withOrigin("https://app.example.com", "app.example.com")),
+    400,
+    "Body must be JSON.",
+  );
+  await expectError(
+    await intake.POST(withOrigin("https://app.example.com", "app.example.com")),
+    400,
+    "Body must be JSON.",
+  );
 });
 
 test("both routes return 403 once ACCESS_UNTIL has passed", async () => {
   process.env.ACCESS_UNTIL = "2000-01-01T00:00:00Z";
   try {
     await expectError(await plan.POST(post(JSON.stringify(event))), 403, "This demo has closed.");
-    await expectError(await intake.POST(post(JSON.stringify({ text: "A college fest" }))), 403, "This demo has closed.");
+    await expectError(
+      await intake.POST(post(JSON.stringify({ text: "A college fest" }))),
+      403,
+      "This demo has closed.",
+    );
   } finally {
     setEnv("ACCESS_UNTIL", GUARD_ENV.ACCESS_UNTIL);
   }
@@ -109,7 +141,11 @@ test("both routes return 403 once ACCESS_UNTIL has passed", async () => {
 
 test("/api/intake rate-limits one IP after the hourly allowance, with Retry-After", async () => {
   const same = () =>
-    new Request("http://localhost/api/intake", { method: "POST", headers: { "x-vercel-forwarded-for": "10.8.8.8" }, body: "{" });
+    new Request("http://localhost/api/intake", {
+      method: "POST",
+      headers: { "x-vercel-forwarded-for": "10.8.8.8" },
+      body: "{",
+    });
   const limit = Number(GUARD_ENV.RATE_LIMIT_PER_HOUR);
   for (let i = 0; i < limit; i++) assert.equal((await intake.POST(same())).status, 400);
   const limited = await intake.POST(same());

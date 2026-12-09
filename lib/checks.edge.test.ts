@@ -19,7 +19,13 @@ const problems = (p: Plan) => runChecks(p, input, today).failures;
 
 test("contingency at exactly 5% and 10% passes, matched anywhere in the category name", () => {
   assert.deepEqual(problems(plan()), []);
-  const five = plan({ budget: [{ category: "Food", amount: 450, note: "" }, { category: "Venue", amount: 500, note: "" }, { category: "Contingency", amount: 50, note: "" }] });
+  const five = plan({
+    budget: [
+      { category: "Food", amount: 450, note: "" },
+      { category: "Venue", amount: 500, note: "" },
+      { category: "Contingency", amount: 50, note: "" },
+    ],
+  });
   assert.deepEqual(problems(five), []);
 });
 
@@ -72,9 +78,19 @@ test("fixBudgetSum: overspend with no Contingency line cannot be fixed", () => {
 
 test("fixBudgetSum: the result always passes the budget-sum check when it changes", () => {
   for (const drift of [-150, -40, -1, 1, 40, 150]) {
-    const p = plan({ budget: [{ category: "Food", amount: 400 + drift, note: "" }, { category: "Venue", amount: 500, note: "" }, { category: "Contingency", amount: 100, note: "" }] });
+    const p = plan({
+      budget: [
+        { category: "Food", amount: 400 + drift, note: "" },
+        { category: "Venue", amount: 500, note: "" },
+        { category: "Contingency", amount: 100, note: "" },
+      ],
+    });
     const fixed = fixBudgetSum(p, 1000);
-    assert.equal(fixed.budget.reduce((a, l) => a + l.amount, 0), 1000, `drift ${drift}`);
+    assert.equal(
+      fixed.budget.reduce((a, l) => a + l.amount, 0),
+      1000,
+      `drift ${drift}`,
+    );
     assert.deepEqual(problems(fixed), [], `drift ${drift}`);
   }
 });

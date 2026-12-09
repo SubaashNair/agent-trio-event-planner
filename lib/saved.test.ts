@@ -18,7 +18,12 @@ const saved: SavedPlan = {
 
 function memory() {
   const m = new Map<string, string>();
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m };
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+    m,
+  };
 }
 
 test("parseSaved: round-trips a saved plan", () => {
@@ -26,8 +31,17 @@ test("parseSaved: round-trips a saved plan", () => {
 });
 
 test("parseSaved: null for missing, corrupt or wrong-shaped data", () => {
-  for (const raw of [null, "", "{", "null", "42", "[]", JSON.stringify({ ...saved, result: null }), JSON.stringify({ ...saved, currency: 1 }),
-    JSON.stringify({ ...saved, result: { ...saved.result, plan: { schedule: [] } } })]) {
+  for (const raw of [
+    null,
+    "",
+    "{",
+    "null",
+    "42",
+    "[]",
+    JSON.stringify({ ...saved, result: null }),
+    JSON.stringify({ ...saved, currency: 1 }),
+    JSON.stringify({ ...saved, result: { ...saved.result, plan: { schedule: [] } } }),
+  ]) {
     assert.equal(parseSaved(raw), null, String(raw));
   }
 });
@@ -50,7 +64,17 @@ test("readSaved/writeSaved: save, read, clear", () => {
 test("readSaved/writeSaved: no storage (SSR) and throwing storage are harmless", () => {
   assert.equal(readSaved(), null); // no window in node
   assert.equal(readSaved(null), null);
-  const broken = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("x"); } };
+  const broken = {
+    getItem: () => {
+      throw new Error("denied");
+    },
+    setItem: () => {
+      throw new Error("quota");
+    },
+    removeItem: () => {
+      throw new Error("x");
+    },
+  };
   assert.equal(readSaved(broken), null);
   assert.doesNotThrow(() => writeSaved(saved, broken));
   assert.doesNotThrow(() => writeSaved(null, broken));

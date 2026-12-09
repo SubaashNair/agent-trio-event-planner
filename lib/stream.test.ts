@@ -28,13 +28,19 @@ async function collect(chunks: string[]) {
 test("readStream: joins lines split across chunks", async () => {
   const all = `${status}\n${err}\n`;
   const { seen, finished } = await collect([all.slice(0, 7), all.slice(7, 30), all.slice(30)]);
-  assert.deepEqual(seen.map((e) => e.type), ["status", "error"]);
+  assert.deepEqual(
+    seen.map((e) => e.type),
+    ["status", "error"],
+  );
   assert.equal(finished, true);
 });
 
 test("readStream: handles a last line with no trailing newline", async () => {
   const { seen, finished } = await collect([`${status}\n`, err]);
-  assert.deepEqual(seen.map((e) => e.type), ["status", "error"]);
+  assert.deepEqual(
+    seen.map((e) => e.type),
+    ["status", "error"],
+  );
   assert.equal(finished, true);
 });
 
@@ -58,5 +64,8 @@ test("readStream: a truncated JSON line throws", async () => {
 });
 
 test("readStream: a response with no body throws", async () => {
-  await assert.rejects(readStream(new Response(null), () => {}), /Empty response stream/);
+  await assert.rejects(
+    readStream(new Response(null), () => {}),
+    /Empty response stream/,
+  );
 });

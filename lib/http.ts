@@ -13,7 +13,10 @@ export const quota = createQuota();
 
 /** The JSON error envelope, with a Retry-After header (seconds) when given. */
 export const fail = (status: number, error: string, retryAfter?: number) =>
-  Response.json({ success: false, data: null, error }, { status, headers: retryAfter ? { "retry-after": String(retryAfter) } : undefined });
+  Response.json(
+    { success: false, data: null, error },
+    { status, headers: retryAfter ? { "retry-after": String(retryAfter) } : undefined },
+  );
 
 /** YYYY-MM-DD for now in the given time zone. */
 export const todayIn = (tz: string, now = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(now);

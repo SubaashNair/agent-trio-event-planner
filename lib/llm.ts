@@ -76,7 +76,8 @@ async function complete(messages: Message[], { signal, deadline, sessionId }: Ca
     return reply.success ? reply.data.choices[0].message.content : "";
   } catch (e: unknown) {
     if (e instanceof AgentError) throw e;
-    if (e instanceof Error && e.name === "TimeoutError") throw new AgentError(`Model took longer than ${Math.round(timeoutMs / 1000)}s.`);
+    if (e instanceof Error && e.name === "TimeoutError")
+      throw new AgentError(`Model took longer than ${Math.round(timeoutMs / 1000)}s.`);
     if (e instanceof SyntaxError) throw new AgentError("Model returned a non-JSON HTTP response.");
     throw e; // AbortError from the client leaving, or a network failure
   }
@@ -144,7 +145,10 @@ export async function chatJSON<T extends z.ZodType>(
     [
       ...messages,
       { role: "assistant", content: first.slice(0, REPAIR_ECHO_CHARS) || "(empty response)" },
-      { role: "user", content: `That reply did not match the schema: ${a.error.slice(0, 800)}\nReturn only the corrected JSON.` },
+      {
+        role: "user",
+        content: `That reply did not match the schema: ${a.error.slice(0, 800)}\nReturn only the corrected JSON.`,
+      },
     ],
     ctx,
   );

@@ -58,7 +58,10 @@ export async function POST(req: Request) {
         await runTrio({ input: parsed.data, today, emit, signal: abort.signal, deadline });
       } catch (err: unknown) {
         // Only our own messages reach the client; anything else stays generic.
-        emit({ type: "error", error: err instanceof AgentError ? err.message : "The agents could not finish. Please try again." });
+        emit({
+          type: "error",
+          error: err instanceof AgentError ? err.message : "The agents could not finish. Please try again.",
+        });
       } finally {
         if (!closed) {
           closed = true;

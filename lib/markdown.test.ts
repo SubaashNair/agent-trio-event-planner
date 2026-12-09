@@ -3,9 +3,18 @@ import assert from "node:assert/strict";
 import { planToMarkdown } from "./markdown.ts";
 
 const plan = {
-  schedule: [{ start: "15:00", end: "15:30", activity: "Guest arrival", owner: "Greeter" }, { start: "15:30", end: "16:00", activity: "Games", owner: null }],
-  budget: [{ category: "Venue", amount: 900, note: "Room | hire" }, { category: "Food", amount: 4100, note: "Buffet" }],
-  checklist: [{ task: "Book venue", dueBy: "2026-12-16", owner: "Logistics lead" }, { task: "Buy balloons", dueBy: "2026-12-28", owner: null }],
+  schedule: [
+    { start: "15:00", end: "15:30", activity: "Guest arrival", owner: "Greeter" },
+    { start: "15:30", end: "16:00", activity: "Games", owner: null },
+  ],
+  budget: [
+    { category: "Venue", amount: 900, note: "Room | hire" },
+    { category: "Food", amount: 4100, note: "Buffet" },
+  ],
+  checklist: [
+    { task: "Book venue", dueBy: "2026-12-16", owner: "Logistics lead" },
+    { task: "Buy balloons", dueBy: "2026-12-28", owner: null },
+  ],
 };
 
 test("planToMarkdown: budget table with total, schedule and checklist", () => {

@@ -9,7 +9,11 @@ interface AgentMeta {
 export const AGENTS: Record<AgentId, AgentMeta> = {
   mastermind: { name: "Mastermind", role: "Breaks your event into steps and assigns each one.", tint: "bg-signal" },
   workhorse: { name: "Workhorse", role: "Builds the schedule, budget split and checklist.", tint: "bg-mint" },
-  "devils-advocate": { name: "Devil's Advocate", role: "Hunts for what will go wrong and sends it back.", tint: "bg-lilac" },
+  "devils-advocate": {
+    name: "Devil's Advocate",
+    role: "Hunts for what will go wrong and sends it back.",
+    tint: "bg-lilac",
+  },
 };
 
 export function AgentChip({ id }: { id: AgentId }) {
@@ -38,7 +42,10 @@ export function AgentCards({ active }: AgentCardsProps) {
               {working && (
                 // Announced by the page's single status line, so no live region here.
                 <span className="flex items-center gap-2 text-sm font-semibold">
-                  <span className={`size-2.5 border border-ink ${AGENTS[id].tint} motion-safe:animate-pulse`} aria-hidden="true" />
+                  <span
+                    className={`size-2.5 border border-ink ${AGENTS[id].tint} motion-safe:animate-pulse`}
+                    aria-hidden="true"
+                  />
                   Working
                 </span>
               )}

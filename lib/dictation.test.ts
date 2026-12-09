@@ -19,6 +19,9 @@ test("CUTOFF: matches 'done' only at the end, with optional punctuation", () => 
 
 test("missingFields: lists required fields that are null or absent, in form order", () => {
   assert.deepEqual(missingFields({}), ["eventType", "date", "budget", "guests"]);
-  assert.deepEqual(missingFields({ eventType: "Fest", date: null, budget: 10, guests: undefined, notes: null }), ["date", "guests"]);
+  assert.deepEqual(missingFields({ eventType: "Fest", date: null, budget: 10, guests: undefined, notes: null }), [
+    "date",
+    "guests",
+  ]);
   assert.deepEqual(missingFields({ eventType: "Fest", date: "2030-01-01", budget: 10, guests: 5 }), []);
 });

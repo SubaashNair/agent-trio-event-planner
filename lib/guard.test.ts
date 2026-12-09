@@ -11,7 +11,12 @@ test("guard.check: each IP has its own hourly allowance", () => {
   const now = at("2026-12-09T10:00:00Z");
   assert.equal(g.check("1.1.1.1", now, cfg).ok, true);
   assert.equal(g.check("1.1.1.1", now, cfg).ok, true);
-  assert.deepEqual(g.check("1.1.1.1", now, cfg), { ok: false, status: 429, error: "Too many requests. Try again later.", retryAfter: 3600 });
+  assert.deepEqual(g.check("1.1.1.1", now, cfg), {
+    ok: false,
+    status: 429,
+    error: "Too many requests. Try again later.",
+    retryAfter: 3600,
+  });
   assert.equal(g.check("2.2.2.2", now, cfg).ok, true, "another IP is not affected");
 });
 
@@ -37,7 +42,11 @@ test("guard.check: demo window closes after ACCESS_UNTIL and an invalid value fa
   const g = createGuard();
   const until = { ...cfg, accessUntil: "2026-12-09T12:00:00Z" };
   assert.equal(g.check("a", at("2026-12-09T12:00:00Z"), until).ok, true, "the cutoff instant itself is open");
-  assert.deepEqual(g.check("b", at("2026-12-09T12:00:01Z"), until), { ok: false, status: 403, error: "This demo has closed." });
+  assert.deepEqual(g.check("b", at("2026-12-09T12:00:01Z"), until), {
+    ok: false,
+    status: 403,
+    error: "This demo has closed.",
+  });
   const broken = g.check("c", at("2026-12-09T10:00:00Z"), { ...cfg, accessUntil: "not a date" });
   assert.equal(broken.ok, false);
   assert.equal(!broken.ok && broken.status, 503);
@@ -56,7 +65,12 @@ test("guard.takeRun: daily cap, reset at UTC midnight, independent of check()", 
   const g = createGuard();
   const day1 = at("2026-12-09T23:59:00Z");
   for (let i = 0; i < 3; i++) assert.equal(g.takeRun(day1, cfg).ok, true);
-  assert.deepEqual(g.takeRun(day1, cfg), { ok: false, status: 429, error: "Daily limit reached. Try again tomorrow.", retryAfter: 60 });
+  assert.deepEqual(g.takeRun(day1, cfg), {
+    ok: false,
+    status: 429,
+    error: "Daily limit reached. Try again tomorrow.",
+    retryAfter: 60,
+  });
   assert.equal(g.check("ip", day1, cfg).ok, true, "per-IP check does not look at the daily cap");
   assert.equal(g.takeRun(at("2026-12-10T00:00:00Z"), cfg).ok, true, "new UTC day starts at zero");
 });

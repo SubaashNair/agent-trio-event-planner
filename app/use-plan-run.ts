@@ -63,7 +63,8 @@ export function usePlanRun() {
       const finished = await readStream(res, (ev) => {
         if (ev.type === "error") return setError(ev.error);
         if (ev.type === "review") reviews++;
-        if (ev.type === "done") save({ result: ev.result, request: body, currency: body.currency.toUpperCase(), rounds: reviews, ticks: [] });
+        if (ev.type === "done")
+          save({ result: ev.result, request: body, currency: body.currency.toUpperCase(), rounds: reviews, ticks: [] });
         setEvents((prev) => [...prev, ev]);
       });
       if (!finished) setError("The request ended before the plan finished. Please try again.");
@@ -83,10 +84,34 @@ export function usePlanRun() {
   const active = running && lastStatus?.type === "status" ? lastStatus.agent : undefined;
   const rounds = events.filter((e) => e.type === "review").length;
   // One short line for screen readers; the growing timeline itself is not a live region.
-  const progress = active ? `${AGENTS[active].name} is working.` : done ? "Your plan is ready." : running ? "Starting the agents." : stopped ? "Stopped." : "";
+  const progress = active
+    ? `${AGENTS[active].name} is working.`
+    : done
+      ? "Your plan is ready."
+      : running
+        ? "Starting the agents."
+        : stopped
+          ? "Stopped."
+          : "";
 
   // What the results area shows: this run's plan, or the saved one while the page is idle.
   const shown = result ? saved : !running && events.length === 0 ? saved : null;
 
-  return { events, error, running, stopped, currency, request, result, active, rounds, progress, runPlan, stop, shown, setTicks, clearSaved };
+  return {
+    events,
+    error,
+    running,
+    stopped,
+    currency,
+    request,
+    result,
+    active,
+    rounds,
+    progress,
+    runPlan,
+    stop,
+    shown,
+    setTicks,
+    clearSaved,
+  };
 }

@@ -45,13 +45,22 @@ export async function POST(req: Request) {
       deadline: Date.now() + CALL_BUDGET_MS,
       sessionId: crypto.randomUUID(),
     });
-    if (Object.values(draft).every((v) => v == null)) { // notes alone are a valid follow-up
-      return fail(422, "I could not pick out any event details. Say the type, date, budget and guest count, or fill them in below.");
+    if (Object.values(draft).every((v) => v == null)) {
+      // notes alone are a valid follow-up
+      return fail(
+        422,
+        "I could not pick out any event details. Say the type, date, budget and guest count, or fill them in below.",
+      );
     }
     // A date in the past is a mishearing or a wrong year: leave it for the user to fill in.
     const data: EventDraft = draft.date && draft.date < today ? { ...draft, date: null } : draft;
     return Response.json({ success: true, data, error: null }, { headers: { "cache-control": "no-store" } });
   } catch (err: unknown) {
-    return fail(502, err instanceof AgentError ? err.message : "Could not read the description. Please try again or fill in the details.");
+    return fail(
+      502,
+      err instanceof AgentError
+        ? err.message
+        : "Could not read the description. Please try again or fill in the details.",
+    );
   }
 }
