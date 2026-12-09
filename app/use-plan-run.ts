@@ -13,7 +13,14 @@ export function usePlanRun() {
   const [running, setRunning] = useState(false);
   const [currency, setCurrency] = useState("MYR");
   const [request, setRequest] = useState<PlanRequest | null>(null); // the last run's inputs, for the results strip
+  const [stopped, setStopped] = useState(false);
   const busy = useRef(false); // a ref, not state: the dictation handler calls runPlan from an older render
+  const controller = useRef<AbortController | null>(null);
+
+  /** Cancels the run in progress; the server sees the disconnect and stops the agents. */
+  function stop() {
+    controller.current?.abort();
+  }
 
   async function runPlan(body: PlanRequest) {
     if (busy.current) return;
@@ -22,10 +29,14 @@ export function usePlanRun() {
     setRequest(body);
     setEvents([]);
     setError("");
+    setStopped(false);
     setRunning(true);
+    const ac = new AbortController();
+    controller.current = ac;
     try {
       const res = await fetch("/api/plan", {
         method: "POST",
+        signal: ac.signal,
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
@@ -38,8 +49,10 @@ export function usePlanRun() {
       const finished = await readStream(res, (ev) => (ev.type === "error" ? setError(ev.error) : setEvents((prev) => [...prev, ev])));
       if (!finished) setError("The request ended before the plan finished. Please try again.");
     } catch {
-      setError("Connection lost. Please try again.");
+      if (ac.signal.aborted) setStopped(true);
+      else setError("Connection lost. Please try again.");
     } finally {
+      controller.current = null;
       busy.current = false;
       setRunning(false);
     }
@@ -51,7 +64,7 @@ export function usePlanRun() {
   const active = running && lastStatus?.type === "status" ? lastStatus.agent : undefined;
   const rounds = events.filter((e) => e.type === "review").length;
   // One short line for screen readers; the growing timeline itself is not a live region.
-  const progress = active ? `${AGENTS[active].name} is working.` : done ? "Your plan is ready." : running ? "Starting the agents." : "";
+  const progress = active ? `${AGENTS[active].name} is working.` : done ? "Your plan is ready." : running ? "Starting the agents." : stopped ? "Stopped." : "";
 
-  return { events, error, running, currency, request, result, active, rounds, progress, runPlan };
+  return { events, error, running, stopped, currency, request, result, active, rounds, progress, runPlan, stop };
 }

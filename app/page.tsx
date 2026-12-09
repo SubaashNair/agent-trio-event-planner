@@ -12,7 +12,7 @@ import { Timeline } from "./timeline";
 import { usePlanRun } from "./use-plan-run";
 
 export default function Home() {
-  const { events, error, running, currency, request, result, active, rounds, progress, runPlan } = usePlanRun();
+  const { events, error, running, stopped, currency, request, result, active, rounds, progress, runPlan, stop } = usePlanRun();
   const [draft, setDraft] = useState<EventDraft>({}); // from Describe; the fields below stay editable
   const formRef = useRef<HTMLFormElement>(null);
   const planHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -93,13 +93,15 @@ export default function Home() {
             <Describe disabled={running} onDraft={applyDraft} />
           </section>
 
-          <EventForm formRef={formRef} draft={draft} running={running} active={active} onSubmit={onSubmit} />
+          <EventForm formRef={formRef} draft={draft} running={running} active={active} onSubmit={onSubmit} onStop={stop} />
         </div>
 
-        <p role="status" aria-live="polite" className="sr-only">{progress}</p>
+        <p role="status" aria-live="polite" className={stopped && !running ? "border-2 border-ink bg-card p-4 font-medium" : "sr-only"}>
+          {stopped && !running ? "Stopped. Change the details or plan again when ready." : progress}
+        </p>
 
         {error && (
-          <p role="alert" className="border-2 border-ink bg-alarm/25 p-4 font-medium shadow-[4px_4px_0_var(--color-ink)]">
+          <p role="alert" className="whitespace-pre-line border-2 border-ink bg-alarm/25 p-4 font-medium shadow-[4px_4px_0_var(--color-ink)]">
             {error}
           </p>
         )}
@@ -120,9 +122,12 @@ export default function Home() {
               </div>
             )}
             {warnings.length > 0 && (
-              <ul className="list-disc space-y-1 pl-5 text-sm">
-                {warnings.map((w) => <li key={w}>{w}</li>)}
-              </ul>
+              <div role="region" aria-labelledby="warnings-title">
+                <h3 id="warnings-title" className="font-bold">Warnings</h3>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                  {warnings.map((w) => <li key={w}>{w}</li>)}
+                </ul>
+              </div>
             )}
             <PlanView plan={result.plan} currency={currency} />
           </section>

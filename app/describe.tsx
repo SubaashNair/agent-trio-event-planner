@@ -125,7 +125,10 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
         return;
       }
       const draft = onDraft(j.data, autoPlan);
-      const missing = missingFields(draft).map((k) => REQUIRED[k]);
+      const missingKeys = missingFields(draft);
+      const missing = missingKeys.map((k) => REQUIRED[k]);
+      // The form remounts with the new draft; once it has, take the user to the first gap. Field ids match the keys.
+      if (missingKeys.length) setTimeout(() => document.getElementById(missingKeys[0])?.focus(), 0);
       setNote({
         kind: "info",
         text: missing.length
@@ -193,7 +196,7 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
       <p role="status" hidden={!(note && note.kind !== "error")} className="border-2 border-ink bg-mint/40 p-3 text-sm">
         {note && note.kind !== "error" ? note.text : ""}
       </p>
-      <p role="alert" hidden={!(note && note.kind === "error")} className="border-2 border-ink bg-alarm/25 p-3 text-sm">
+      <p role="alert" hidden={!(note && note.kind === "error")} className="whitespace-pre-line border-2 border-ink bg-alarm/25 p-3 text-sm">
         {note && note.kind === "error" ? note.text : ""}
       </p>
     </div>
