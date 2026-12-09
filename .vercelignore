@@ -1,0 +1,5 @@
+# Never upload local secrets or build output to Vercel; env vars are set in the project instead.
+.env*
+!.env.example
+.next
+node_modules
