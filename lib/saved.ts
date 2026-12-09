@@ -1,6 +1,7 @@
 // The last plan and its checklist ticks, kept in localStorage. Safe during SSR and with corrupt data.
 import type { TrioResult } from "./trio";
 import type { PlanRequest } from "./draft";
+import { Plan, Review } from "./schemas.ts";
 
 export const SAVED_KEY = "agent-trio:last-plan";
 
@@ -25,9 +26,9 @@ export function parseSaved(raw: string | null): SavedPlan | null {
   }
   if (!isObj(v) || !isObj(v.result) || !isObj(v.request) || typeof v.currency !== "string") return null;
   const { plan, review, warnings } = v.result;
-  if (!isObj(plan) || !isObj(review) || !Array.isArray(warnings)) return null;
-  if (!["schedule", "budget", "checklist"].every((k) => Array.isArray(plan[k])) || !Array.isArray(review.risks))
-    return null;
+  if (!isObj(v.result.steps) || !Array.isArray(warnings) || !warnings.every((w) => typeof w === "string")) return null;
+  // Same schemas as the agents' output: every schedule/budget/checklist entry and review field is checked.
+  if (!Plan.safeParse(plan).success || !Review.safeParse(review).success) return null;
   const ticks = Array.isArray(v.ticks) ? v.ticks.filter((t): t is number => Number.isInteger(t)) : [];
   const rounds = typeof v.rounds === "number" ? v.rounds : 0;
   return { ...(v as unknown as SavedPlan), rounds, ticks };

@@ -94,8 +94,9 @@ export function usePlanRun() {
           ? "Stopped."
           : "";
 
-  // What the results area shows: this run's plan, or the saved one while the page is idle.
-  const shown = result ? saved : !running && events.length === 0 ? saved : null;
+  // What the results area shows: this run's plan (saved on "done"), or the saved one whenever no run is in
+  // progress, so a stopped or failed run brings the previous plan back instead of hiding it.
+  const shown = result || !running ? saved : null;
 
   return {
     events,

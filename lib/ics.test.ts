@@ -21,7 +21,7 @@ test("parseTime: rejects non-times", () => {
 });
 
 test("escapeText: commas, semicolons, backslashes and newlines", () => {
-  assert.equal(escapeText("a,b;c\\d\ne\r\nf"), "a\\,b\;c\\\\d\\ne\\nf");
+  assert.equal(escapeText("a,b;c\\d\ne\r\nf"), "a\\,b\\;c\\\\d\\ne\\nf");
 });
 
 test("foldLine: no line over 75 octets, continuation starts with a space", () => {
@@ -51,7 +51,7 @@ test("scheduleToIcs: CRLF lines, floating times, UID and DTSTAMP, escaped summar
   assert.equal(lines.filter((l) => l === "BEGIN:VEVENT").length, 2);
   assert.ok(lines.includes("DTSTART:20300501T090000"));
   assert.ok(lines.includes("DTEND:20300501T103000"));
-  assert.ok(lines.includes("SUMMARY:Fest: Welcome\\, coffee\; intro"));
+  assert.ok(lines.includes("SUMMARY:Fest: Welcome\\, coffee\\; intro"));
   assert.ok(lines.includes("DESCRIPTION:Owner: Ana"));
   assert.ok(lines.includes("DTSTART:20300501T230000"));
   assert.ok(lines.includes("DTEND:20300502T010000"), "rolls past midnight");
@@ -69,4 +69,34 @@ test("scheduleToIcs: month-end rollover", () => {
     now: NOW,
   });
   assert.ok(ics.includes("DTEND:20310101T020000"));
+});
+
+test("escapeText: output contains literal backslashes", () => {
+  assert.equal(escapeText(";"), String.raw`\;`);
+  assert.equal(escapeText(","), String.raw`\,`);
+  assert.equal(escapeText("\\"), String.raw`\\`);
+});
+
+test("scheduleToIcs: zero-length slots are skipped, not 24-hour events", () => {
+  const ics = scheduleToIcs(
+    plan([
+      { start: "10:00", end: "10:00", activity: "Photo" },
+      { start: "11:00", end: "12:00", activity: "Lunch" },
+    ]),
+    { date: "2030-05-01", title: "Fest", now: NOW, uid: "u" },
+  );
+  assert.equal(ics.split("\r\n").filter((l) => l === "BEGIN:VEVENT").length, 1);
+  assert.ok(!ics.includes("Photo"));
+  assert.ok(!ics.includes("DTEND:20300502T100000"));
+});
+
+test("scheduleToIcs: UIDs use the injected id and differ across exports by default", () => {
+  const p = plan([{ start: "09:00", end: "10:00", activity: "x" }]);
+  const fixed = scheduleToIcs(p, { date: "2030-05-01", title: "T", now: NOW, uid: "abc" });
+  assert.ok(fixed.split("\r\n").includes("UID:abc-0@agent-trio"));
+  const uid = (ics: string) => ics.split("\r\n").find((l) => l.startsWith("UID:"));
+  const a = uid(scheduleToIcs(p, { date: "2030-05-01", title: "T", now: NOW }));
+  const b = uid(scheduleToIcs(p, { date: "2030-05-01", title: "T", now: NOW }));
+  assert.ok(a && b);
+  assert.notEqual(a, b);
 });

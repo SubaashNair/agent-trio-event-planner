@@ -41,6 +41,14 @@ test("parseSaved: null for missing, corrupt or wrong-shaped data", () => {
     JSON.stringify({ ...saved, result: null }),
     JSON.stringify({ ...saved, currency: 1 }),
     JSON.stringify({ ...saved, result: { ...saved.result, plan: { schedule: [] } } }),
+    JSON.stringify({ ...saved, result: { ...saved.result, warnings: [null] } }),
+    JSON.stringify({ ...saved, result: { ...saved.result, plan: { ...saved.result.plan, checklist: [null] } } }),
+    JSON.stringify({
+      ...saved,
+      result: { ...saved.result, plan: { ...saved.result.plan, budget: [{ category: "x" }] } },
+    }),
+    JSON.stringify({ ...saved, result: { ...saved.result, plan: { ...saved.result.plan, schedule: [42] } } }),
+    JSON.stringify({ ...saved, result: { ...saved.result, review: { ...saved.result.review, verdict: "meh" } } }),
   ]) {
     assert.equal(parseSaved(raw), null, String(raw));
   }

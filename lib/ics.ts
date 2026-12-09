@@ -17,7 +17,7 @@ export function parseTime(s: string): number | null {
 
 /** TEXT value escaping: backslash, semicolon, comma and newlines (RFC 5545 3.3.11). */
 export function escapeText(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
 /** Folds a content line at 75 octets, continuation lines start with one space (RFC 5545 3.1). */
@@ -59,19 +59,27 @@ interface IcsOptions {
   date: string; // YYYY-MM-DD, the event day
   title: string; // event type, prefixed to each slot's summary
   now?: Date; // DTSTAMP; injectable for tests
+  uid?: string; // per-export unique part of each UID; injectable for tests
+}
+
+/** A random id so UIDs differ across exports and plans (falls back where crypto.randomUUID is missing). */
+function randomId(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (typeof c?.randomUUID === "function") return c.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
 /** One VEVENT per schedule slot with readable start/end times; slots without clock times are skipped. */
-export function scheduleToIcs(plan: Plan, { date, title, now = new Date() }: IcsOptions): string {
+export function scheduleToIcs(plan: Plan, { date, title, now = new Date(), uid = randomId() }: IcsOptions): string {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Agent Trio//Event Planner//EN", "CALSCALE:GREGORIAN"];
   plan.schedule.forEach((s, i) => {
     const start = parseTime(s.start);
     let end = parseTime(s.end);
-    if (start === null || end === null) return;
+    if (start === null || end === null || start === end) return; // zero-length slots are not 24-hour events
     if (end <= start) end += 24 * 60; // runs past midnight
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${date}-${i}-${start}@agent-trio`,
+      `UID:${uid}-${i}@agent-trio`,
       `DTSTAMP:${utcStamp(now)}`,
       `DTSTART:${localStamp(date, start)}`,
       `DTEND:${localStamp(date, end)}`,
