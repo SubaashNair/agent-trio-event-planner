@@ -134,7 +134,7 @@ Built to WCAG 2.1 AA and checked with the jsx-a11y recommended lint rules.
 Run the tests (Node's built-in test runner, no extra dependencies):
 
 ```bash
-npm test          # 128 tests
+npm test          # 132 tests
 npm run test:coverage # same tests with Node's built-in coverage report
 npm run typecheck # next typegen && tsc --noEmit
 npm run lint      # ESLint with jsx-a11y recommended rules
