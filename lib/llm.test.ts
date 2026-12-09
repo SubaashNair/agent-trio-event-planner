@@ -24,13 +24,19 @@ function mockFetch(replies: (string | number)[]) {
   }) as typeof fetch;
 }
 
+// AbortSignal.timeout() does not keep the event loop alive, so a test waiting only on it can be
+// cancelled by the runner before the timer fires. Hold the loop open with a ref'd interval.
+let keepAlive: ReturnType<typeof setInterval> | undefined;
+
 beforeEach(() => {
+  keepAlive = setInterval(() => {}, 1_000);
   for (const k of ENV_KEYS) savedEnv[k] = process.env[k];
   setEnv("OPENCODE_API_KEY", "test-key");
   setEnv("OPENCODE_MODEL", "test-model");
   setEnv("OPENCODE_BASE_URL", undefined);
 });
 afterEach(() => {
+  clearInterval(keepAlive);
   globalThis.fetch = realFetch;
   for (const k of ENV_KEYS) setEnv(k, savedEnv[k]);
 });
