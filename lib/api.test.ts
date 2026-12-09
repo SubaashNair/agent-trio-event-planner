@@ -82,5 +82,7 @@ test("/api/plan rate-limits one IP after the hourly allowance", async () => {
     new Request("http://localhost/api/plan", { method: "POST", headers: { "x-vercel-forwarded-for": "10.9.9.9" }, body: "{" });
   const limit = Number(GUARD_ENV.RATE_LIMIT_PER_HOUR);
   for (let i = 0; i < limit; i++) assert.equal((await plan.POST(same())).status, 400);
-  await expectError(await plan.POST(same()), 429, /Too many requests/);
+  const limited = await plan.POST(same());
+  assert.match(limited.headers.get("retry-after") ?? "", /^3[56]\d\d$/); // about an hour
+  await expectError(limited, 429, /Too many requests/);
 });

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { chatJSON, AgentError, type CallContext } from "./llm";
+import { chatJSON, type CallContext } from "./llm";
 import { runChecks, fixBudgetSum, type Checks } from "./checks";
 import { MastermindOut, Plan, Review, type EventInput, type Issue } from "./schemas";
-import { MASTERMIND_PROMPT, WORKHORSE_PROMPT, DEVILS_ADVOCATE_PROMPT, PLACEHOLDER } from "./prompts";
+import { MASTERMIND_PROMPT, WORKHORSE_PROMPT, DEVILS_ADVOCATE_PROMPT } from "./prompts";
 
 const MAX_FIX_ROUNDS = 2;
 const MIN_MS_FOR_FIX_ROUND = 90_000; // a Workhorse + DA pair; skip the round if less time remains
@@ -42,9 +42,6 @@ export function message(parts: Record<string, unknown>): string {
  * Progress is streamed through `emit`; `signal` cancels remaining model calls.
  */
 export async function runTrio({ input, today, emit, signal, deadline }: RunOptions): Promise<TrioResult> {
-  if ([MASTERMIND_PROMPT, WORKHORSE_PROMPT, DEVILS_ADVOCATE_PROMPT].some((p) => p.startsWith(PLACEHOLDER))) {
-    throw new AgentError("Agent prompts have not been pasted into lib/prompts.ts yet.");
-  }
   const event = { ...input, today };
   const ctx: CallContext = { signal, deadline, sessionId: randomUUID() }; // one Go session per run
 

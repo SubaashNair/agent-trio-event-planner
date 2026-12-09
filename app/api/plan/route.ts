@@ -17,14 +17,15 @@ const MAX_MONTHLY_PERCENT = monthlyCap > 0 && monthlyCap <= 100 ? monthlyCap : 1
 const guard = createGuard();
 const quota = createQuota();
 
-const fail = (status: number, error: string) => Response.json({ success: false, data: null, error }, { status });
+const fail = (status: number, error: string, retryAfter?: number) =>
+  Response.json({ success: false, data: null, error }, { status, headers: retryAfter ? { "retry-after": String(retryAfter) } : undefined });
 
 const todayIn = (tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
 
 export async function POST(req: Request) {
   const cfg = configFromEnv();
   const g = guard.check(clientIp(req), new Date(), cfg);
-  if (!g.ok) return fail(g.status, g.error);
+  if (!g.ok) return fail(g.status, g.error, g.retryAfter);
 
   const raw = await req.text();
   if (raw.length > MAX_BODY_BYTES) return fail(413, "Request too large.");
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
     if (!q.ok) return fail(q.status, q.error);
   }
   const run = guard.takeRun(new Date(), cfg);
-  if (!run.ok) return fail(run.status, run.error);
+  if (!run.ok) return fail(run.status, run.error, run.retryAfter);
 
   const deadline = Date.now() + RUN_BUDGET_MS;
   const encoder = new TextEncoder();

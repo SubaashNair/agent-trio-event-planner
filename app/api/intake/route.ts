@@ -18,7 +18,8 @@ const Body = z.object({ text: z.string().trim().min(5).max(1500) });
 const guard = createGuard();
 const quota = createQuota();
 
-const fail = (status: number, error: string) => Response.json({ success: false, data: null, error }, { status });
+const fail = (status: number, error: string, retryAfter?: number) =>
+  Response.json({ success: false, data: null, error }, { status, headers: retryAfter ? { "retry-after": String(retryAfter) } : undefined });
 
 const inZone = (options: Intl.DateTimeFormatOptions, locale: string) =>
   new Intl.DateTimeFormat(locale, { timeZone: TIME_ZONE, ...options }).format(new Date());
@@ -26,7 +27,7 @@ const inZone = (options: Intl.DateTimeFormatOptions, locale: string) =>
 export async function POST(req: Request) {
   const cfg = configFromEnv();
   const g = guard.check(clientIp(req), new Date(), cfg);
-  if (!g.ok) return fail(g.status, g.error);
+  if (!g.ok) return fail(g.status, g.error, g.retryAfter);
 
   const raw = await req.text();
   if (raw.length > MAX_BODY_BYTES) return fail(413, "Request too large.");
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
     if (!q.ok) return fail(q.status, q.error);
   }
   const run = guard.takeRun(new Date(), cfg);
-  if (!run.ok) return fail(run.status, run.error);
+  if (!run.ok) return fail(run.status, run.error, run.retryAfter);
 
   const today = inZone({}, "en-CA"); // YYYY-MM-DD
   const weekday = inZone({ weekday: "long" }, "en-US");
