@@ -136,6 +136,11 @@ export default function Home() {
 
   return (
     <>
+      {/* First focusable element: lets keyboard users jump past the header. Lives here, not in the
+          layout, so it only renders where #main exists (not on the default 404 page). */}
+      <a href="#main" className="skip-link sr-only focus:not-sr-only">
+        Skip to main content
+      </a>
       <header className="border-b-2 border-ink bg-card">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
           <Link href="/" className="flex items-center gap-3 font-display text-lg leading-none">
