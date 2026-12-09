@@ -28,7 +28,7 @@ The key design choice: **code owns the facts, the models own judgement.**
 
 ## Prompts
 
-- The three system prompts: [`lib/prompts.ts`](lib/prompts.ts)
+- The four prompts (Mastermind, Workhorse, Devil's Advocate, Intake): [`lib/prompts.ts`](lib/prompts.ts)
 - Every prompt change, with the reason for it: [`PROMPTS.md`](PROMPTS.md)
 
 ### Mastermind
@@ -147,7 +147,7 @@ JSON shape (use null for anything the user did not say):
 | Guardrail | Setting |
 |---|---|
 | API closes after the results announcement | `ACCESS_UNTIL` |
-| Per-IP limit; wrong codes count too | `RATE_LIMIT_PER_HOUR` |
+| Per-IP limit on requests | `RATE_LIMIT_PER_HOUR` |
 | Daily run cap, spent only by valid requests | `MAX_RUNS_PER_DAY` |
 | Per-call timeout, capped by a 270s run deadline; Vercel `maxDuration` 300s | `LLM_TIMEOUT_MS` |
 | Closing the tab cancels the remaining model calls | |
@@ -155,6 +155,46 @@ JSON shape (use null for anything the user did not say):
 | Refuses runs when the OpenCode Go usage meters are rate-limited or past a monthly percent | `GO_MAX_MONTHLY_PERCENT` |
 
 The API key stays on the server. Model calls go to the OpenCode Go endpoint with the app's own user agent (`ai-event-planner/1.0`) and one `x-opencode-session` ID per planning run, as OpenCode's client rules ask.
+
+[![CI](https://github.com/SubaashNair/agent-trio-event-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/SubaashNair/agent-trio-event-planner/actions/workflows/ci.yml)
+
+## Accessibility
+
+Built to WCAG 2.1 AA and checked with the jsx-a11y recommended lint rules.
+
+- **Language and landmarks:** `<html lang="en">`, a top-level `<header>`, `<main id="main">` and a `<footer>`; a "Skip to main content" link is the first focusable element.
+- **Headings:** one `h1`, an `h2` for each step of the page, `h3` inside; sections are labelled by their heading (`aria-labelledby`). Landmark names are unique.
+- **Forms:** every input and textarea has a `<label>`; the currency field has a hint ("3-letter ISO code") through `aria-describedby`; every button has an explicit `type`.
+- **Dictate button:** one stable label ("Dictate") with `aria-pressed` showing whether dictation is on.
+- **Status messages:** one always-mounted polite `role="status"` line announces which agent is working and when the plan is ready, so the growing agent timeline is not read out. The describe box has its own always-mounted status and alert regions; errors use `role="alert"`. `aria-busy` marks the results and the working buttons while a run is going.
+- **Tables:** the budget table has a caption, `scope="col"` headers and row headers; its scroll wrapper is keyboard-focusable with its own name.
+- **Keyboard:** visible `:focus-visible` outlines on links, buttons, fields and the disclosure summary; no positive `tabindex`.
+- **Contrast:** text and background colours were checked for a 4.5:1 ratio; faded text and placeholder text were darkened.
+- **Motion:** `prefers-reduced-motion: reduce` turns off the button transitions and pulse animations.
+- **Decorative content:** glyphs and the budget bar are `aria-hidden`; there are no content images.
+
+## Testing
+
+Run the tests (Node's built-in test runner, no extra dependencies):
+
+```bash
+npm test          # 42 tests
+npm run typecheck # next typegen && tsc --noEmit
+npm run lint      # ESLint with jsx-a11y recommended rules
+```
+
+What is covered (all in `lib/*.test.ts`):
+
+- **Automatic checks:** budget sums to the total and the budget auto-fix, the 5 to 10% contingency line, overlapping or invalid time slots, checklist dates, cost per guest.
+- **Schemas and input validation:** valid and invalid event inputs and agent outputs, real dates, positive integers.
+- **Guardrails:** rate limit, daily cap, usage cap, client IP from Vercel headers.
+- **API routes:** the 400 and 413 responses of `/api/plan` and `/api/intake`, with the guard settings pinned so local env files cannot change the result.
+- **Model client:** JSON extraction.
+- **Prompt sync:** README.md and PROMPTS.md show the prompts exactly as written in `lib/prompts.ts`.
+
+The core agent loop (`lib/trio.ts`) and the model client's error paths are not yet covered by tests.
+
+**CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs lint, typecheck, tests and build on every push and pull request (Node 22). No secrets are needed.
 
 ## Run it locally
 
@@ -183,3 +223,22 @@ Next.js 16 (App Router) · TypeScript · Tailwind · Zod · OpenCode Go (`glm-5.
 | `lib/checks.ts` | Automatic checks and the budget auto-fix |
 | `lib/llm.ts` | Model client, JSON extraction, one repair retry |
 | `lib/guard.ts` | Time window, rate limits, usage cap |
+| `app/layout.tsx` | Page shell: `lang`, fonts, metadata |
+| `app/agents.tsx` | Agent cards and agent chips |
+| `app/plan-view.tsx` | Renders the plan: budget table, schedule, checklist, steps and reviews |
+| `app/globals.css` | Design tokens, focus rings, reduced-motion and contrast rules |
+| `lib/schemas.ts` | Zod schemas for the event input and every agent's JSON output |
+| `lib/prompts.ts` | The four agent prompts |
+| `lib/util.ts` | Small shared helpers (positive integers, real ISO dates) |
+| `lib/checks.test.ts`, `lib/checks.more.test.ts` | Tests for the checks, budget auto-fix, guardrails and helpers |
+| `lib/schemas.test.ts` | Tests for the zod schemas |
+| `lib/api.test.ts` | Tests for the API routes' 400/413 paths |
+| `lib/prompts.test.ts` | Checks that README.md shows the prompts verbatim |
+| `eslint.config.mjs` | ESLint config, including the jsx-a11y recommended rules |
+| `next.config.ts`, `tsconfig.json` | Next.js and TypeScript configuration |
+| `.github/workflows/ci.yml` | CI: lint, typecheck, tests and build |
+| `.env.example` | Names of the environment variables (no values) |
+| `PROMPTS.md` | Prompt change log |
+| `REVIEW.md` | Code review findings and their status |
+| `AGENTS.md` | Notes for AI coding agents |
+| `public/*.svg` | Default Next.js assets, not used by the app |
