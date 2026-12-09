@@ -164,3 +164,19 @@ summary {
     border: 1px solid ButtonText;
   }
 }
+
+/* Print the plan only: no header, form, timeline or buttons, and no hard shadows wasting ink. */
+@media print {
+  .print-hide,
+  button,
+  nav {
+    display: none !important;
+  }
+  .panel {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+  body {
+    background: #fff;
+  }
+}

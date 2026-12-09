@@ -10,9 +10,10 @@ import { AgentCards } from "./agents";
 import { EventForm } from "./event-form";
 import { Timeline } from "./timeline";
 import { usePlanRun } from "./use-plan-run";
+import { PlanActions } from "./plan-actions";
 
 export default function Home() {
-  const { events, error, running, stopped, currency, request, result, active, rounds, progress, runPlan, stop } = usePlanRun();
+  const { events, error, running, stopped, result, progress, active, runPlan, stop, shown, setTicks, clearSaved } = usePlanRun();
   const [draft, setDraft] = useState<EventDraft>({}); // from Describe; the fields below stay editable
   const formRef = useRef<HTMLFormElement>(null);
   const planHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -46,18 +47,19 @@ export default function Home() {
   useEffect(() => {
     if (result) planHeadingRef.current?.focus();
   }, [result]);
+  const view = shown?.result;
 
   // Per-guest cost is already in the Stats strip, so that warning is not repeated below it.
-  const warnings = result?.warnings.filter((w) => !w.startsWith("Total budget per guest")) ?? [];
+  const warnings = view?.warnings.filter((w) => !w.startsWith("Total budget per guest")) ?? [];
 
   return (
     <>
       {/* First focusable element: lets keyboard users jump past the header. Lives here, not in the
           layout, so it only renders where #main exists (not on the default 404 page). */}
-      <a href="#main" className="skip-link sr-only focus:not-sr-only">
+      <a href="#main" className="print-hide skip-link sr-only focus:not-sr-only">
         Skip to main content
       </a>
-      <header className="border-b-2 border-ink bg-card">
+      <header className="print-hide border-b-2 border-ink bg-card">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
           <Link href="/" className="flex items-center gap-3 font-display text-lg leading-none">
             <span className="flex" aria-hidden="true">
@@ -72,7 +74,7 @@ export default function Home() {
       </header>
 
       <main id="main" tabIndex={-1} className="mx-auto grid w-full max-w-6xl gap-12 px-5 py-10 sm:py-14">
-        <section className="grid items-center gap-10 lg:grid-cols-[1.15fr_1fr]" aria-labelledby="hero-title">
+        <section className="print-hide grid items-center gap-10 lg:grid-cols-[1.15fr_1fr]" aria-labelledby="hero-title">
           <div className="grid gap-5">
             <h1 id="hero-title" className="font-display text-[2.6rem] leading-[1.02] tracking-[-0.03em] text-balance sm:text-6xl">
               Three agents plan your event.
@@ -87,7 +89,7 @@ export default function Home() {
           <AgentCards active={active} />
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="print-hide grid gap-6 lg:grid-cols-2">
           <section className="panel grid content-start gap-4 p-5 sm:p-6" aria-labelledby="describe-title">
             <h2 id="describe-title" className="font-display text-2xl">1. Describe it</h2>
             <Describe disabled={running} onDraft={applyDraft} />
@@ -106,19 +108,20 @@ export default function Home() {
           </p>
         )}
 
-        {result && (
+        {shown && view && (
           <section className="grid gap-6" aria-labelledby="plan-title" aria-busy={running}>
             <h2 id="plan-title" ref={planHeadingRef} tabIndex={-1} className="font-display text-4xl tracking-[-0.02em]">Your plan</h2>
-            <Stats result={result} rounds={rounds} currency={currency} guests={request?.guests} />
-            {result.review.verdict === "revise" && (
+            <PlanActions plan={view.plan} request={shown.request} onClear={clearSaved} />
+            <Stats result={view} rounds={shown.rounds} currency={shown.currency} guests={shown.request.guests} />
+            {view.review.verdict === "revise" && (
               <p className="border-2 border-ink bg-signal/40 p-4">
-                Some issues are still open{result.stoppedEarly ? ", because the run stopped early to stay within the time limit" : " after the last review round"}. They&apos;re listed under &quot;How the agents worked&quot; below.
+                Some issues are still open{view.stoppedEarly ? ", because the run stopped early to stay within the time limit" : " after the last review round"}. They&apos;re listed under &quot;How the agents worked&quot; below.
               </p>
             )}
-            {result.review.risks.length > 0 && (
+            {view.review.risks.length > 0 && (
               <div className="border-2 border-ink bg-alarm/20 p-4" role="region" aria-labelledby="risks-title">
                 <h3 id="risks-title" className="font-bold">Risks to keep an eye on</h3>
-                <ul className="mt-2 list-disc space-y-1 pl-5">{result.review.risks.map((r, i) => <li key={i}>{r}</li>)}</ul>
+                <ul className="mt-2 list-disc space-y-1 pl-5">{view.review.risks.map((r, i) => <li key={i}>{r}</li>)}</ul>
               </div>
             )}
             {warnings.length > 0 && (
@@ -129,16 +132,16 @@ export default function Home() {
                 </ul>
               </div>
             )}
-            <PlanView plan={result.plan} currency={currency} />
+            <PlanView plan={view.plan} currency={shown.currency} ticks={shown.ticks} onTicks={setTicks} />
           </section>
         )}
 
         {(running || events.some((e) => e.type !== "status")) && events.length > 0 && (
-          <Timeline events={events} running={running} active={active} />
+          <div className="print-hide"><Timeline events={events} running={running} active={active} /></div>
         )}
       </main>
 
-      <footer className="border-t-2 border-ink bg-card">
+      <footer className="print-hide border-t-2 border-ink bg-card">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-4 text-sm">
           <p>Agent Trio: Mastermind, Workhorse and Devil&apos;s Advocate.</p>
           <p>Plans are drafts. Check prices and bookings before you commit.</p>

@@ -45,14 +45,19 @@ interface PlanViewProps {
   currency: string;
 }
 
-export function PlanView({ plan, currency }: PlanViewProps) {
+interface Ticks {
+  ticks: number[];
+  onTicks: (ticks: number[]) => void;
+}
+
+export function PlanView({ plan, currency, ticks, onTicks }: PlanViewProps & Ticks) {
   return (
     <div className="grid gap-6">
       <CopyPlan plan={plan} currency={currency} />
       <BudgetView plan={plan} currency={currency} />
       <div className="grid items-start gap-6 lg:grid-cols-[1.1fr_1fr]">
         <ScheduleView plan={plan} />
-        <ChecklistView plan={plan} />
+        <ChecklistView plan={plan} ticks={ticks} onTicks={onTicks} />
       </div>
     </div>
   );
@@ -71,7 +76,7 @@ function CopyPlan({ plan, currency }: PlanViewProps) {
     }
   };
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="print-hide flex flex-wrap items-center gap-3">
       <button type="button" onClick={copy} className="btn">
         Copy plan as Markdown
       </button>
@@ -150,16 +155,10 @@ function ScheduleView({ plan }: { plan: Plan }) {
   );
 }
 
-/** Ticks are local to this page view: the checklist is for using, not just reading. */
-function ChecklistView({ plan }: { plan: Plan }) {
-  const [done, setDone] = useState<ReadonlySet<number>>(new Set());
-  const toggle = (i: number) =>
-    setDone((prev) => {
-      const next = new Set(prev);
-      if (next.has(i)) next.delete(i);
-      else next.add(i);
-      return next;
-    });
+/** Ticks are saved with the plan: the checklist is for using, not just reading. */
+function ChecklistView({ plan, ticks, onTicks }: { plan: Plan } & Ticks) {
+  const done: ReadonlySet<number> = new Set(ticks.filter((i) => i < plan.checklist.length));
+  const toggle = (i: number) => onTicks(done.has(i) ? [...done].filter((t) => t !== i) : [...done, i]);
   return (
     <section className="panel p-5 sm:p-6" aria-labelledby="checklist-title">
       <div className="flex items-baseline justify-between gap-3">

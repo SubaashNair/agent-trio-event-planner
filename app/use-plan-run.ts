@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TrioEvent } from "@/lib/trio";
 import type { PlanRequest } from "@/lib/draft";
 import { readStream } from "@/lib/stream";
+import { readSaved, writeSaved, type SavedPlan } from "@/lib/saved";
 import { AGENTS } from "./agents";
 
 /** One plan run against /api/plan: the streamed events, the error line and the derived progress. */
@@ -16,6 +17,18 @@ export function usePlanRun() {
   const [stopped, setStopped] = useState(false);
   const busy = useRef(false); // a ref, not state: the dictation handler calls runPlan from an older render
   const controller = useRef<AbortController | null>(null);
+  const [saved, setSaved] = useState<SavedPlan | null>(null); // the last finished plan, restored on reload
+
+  // localStorage exists only in the browser: read it after hydration so the prerendered HTML matches.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time sync from an external store
+  useEffect(() => setSaved(readSaved()), []);
+
+  const save = (next: SavedPlan | null) => {
+    writeSaved(next);
+    setSaved(next);
+  };
+  const setTicks = (ticks: number[]) => saved && save({ ...saved, ticks });
+  const clearSaved = () => save(null);
 
   /** Cancels the run in progress; the server sees the disconnect and stops the agents. */
   function stop() {
@@ -46,7 +59,13 @@ export function usePlanRun() {
         setError(typeof msg === "string" && msg ? msg : `Request failed (${res.status}).`);
         return;
       }
-      const finished = await readStream(res, (ev) => (ev.type === "error" ? setError(ev.error) : setEvents((prev) => [...prev, ev])));
+      let reviews = 0;
+      const finished = await readStream(res, (ev) => {
+        if (ev.type === "error") return setError(ev.error);
+        if (ev.type === "review") reviews++;
+        if (ev.type === "done") save({ result: ev.result, request: body, currency: body.currency.toUpperCase(), rounds: reviews, ticks: [] });
+        setEvents((prev) => [...prev, ev]);
+      });
       if (!finished) setError("The request ended before the plan finished. Please try again.");
     } catch {
       if (ac.signal.aborted) setStopped(true);
@@ -66,5 +85,8 @@ export function usePlanRun() {
   // One short line for screen readers; the growing timeline itself is not a live region.
   const progress = active ? `${AGENTS[active].name} is working.` : done ? "Your plan is ready." : running ? "Starting the agents." : stopped ? "Stopped." : "";
 
-  return { events, error, running, stopped, currency, request, result, active, rounds, progress, runPlan, stop };
+  // What the results area shows: this run's plan, or the saved one while the page is idle.
+  const shown = result ? saved : !running && events.length === 0 ? saved : null;
+
+  return { events, error, running, stopped, currency, request, result, active, rounds, progress, runPlan, stop, shown, setTicks, clearSaved };
 }
