@@ -1,6 +1,6 @@
 // Calls the real POST handlers with bad requests. Every case returns before the quota check or any
 // model call, so no API key or network is needed.
-import { test } from "node:test";
+import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import * as nodeModule from "node:module";
 
@@ -24,6 +24,24 @@ registerHooks({
 
 const plan = await import("../app/api/plan/route.ts");
 const intake = await import("../app/api/intake/route.ts");
+
+// Pin the guard settings configFromEnv reads (per request), so a local .env or shell can't change
+// the outcome: demo open, 6 requests per IP per hour, default daily cap.
+const GUARD_ENV = { ACCESS_UNTIL: undefined, RATE_LIMIT_PER_HOUR: "6", MAX_RUNS_PER_DAY: "150" } as const;
+const savedEnv: Record<string, string | undefined> = {};
+const setEnv = (key: string, value: string | undefined) => {
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
+};
+before(() => {
+  for (const [key, value] of Object.entries(GUARD_ENV)) {
+    savedEnv[key] = process.env[key];
+    setEnv(key, value);
+  }
+});
+after(() => {
+  for (const [key, value] of Object.entries(savedEnv)) setEnv(key, value);
+});
 
 let ip = 0;
 const post = (body: string) =>
@@ -62,7 +80,7 @@ test("/api/intake rejects invalid JSON, too-short text and oversize bodies", asy
 test("/api/plan rate-limits one IP after the hourly allowance", async () => {
   const same = () =>
     new Request("http://localhost/api/plan", { method: "POST", headers: { "x-vercel-forwarded-for": "10.9.9.9" }, body: "{" });
-  const limit = Number(process.env.RATE_LIMIT_PER_HOUR) > 0 ? Number(process.env.RATE_LIMIT_PER_HOUR) : 6;
+  const limit = Number(GUARD_ENV.RATE_LIMIT_PER_HOUR);
   for (let i = 0; i < limit; i++) assert.equal((await plan.POST(same())).status, 400);
   await expectError(await plan.POST(same()), 429, /Too many requests/);
 });
