@@ -39,7 +39,8 @@ export function createGuard() {
     if (cfg.accessUntil) {
       const cutoff = new Date(cfg.accessUntil);
       if (Number.isNaN(cutoff.getTime())) {
-        return { ok: false, status: 503, error: "Server is misconfigured (invalid ACCESS_UNTIL)." };
+        console.error(`Invalid ACCESS_UNTIL: ${JSON.stringify(cfg.accessUntil)}`); // details stay in the server log
+        return { ok: false, status: 503, error: "The server is not configured correctly right now." };
       }
       if (now > cutoff) return { ok: false, status: 403, error: "This demo has closed." };
     }

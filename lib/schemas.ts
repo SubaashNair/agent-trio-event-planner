@@ -28,58 +28,63 @@ export const EventDraft = z.object({
 });
 export type EventDraft = z.infer<typeof EventDraft>;
 
+// Generous caps on model output, so a runaway reply cannot bloat the stream or the page.
+const Long = z.string().max(2000);
+const Short = z.string().max(300);
+const MAX_ITEMS = 50;
+
 const Step = z.object({
-  id: z.string(),
+  id: Short,
   section: Section,
-  task: z.string(),
-  owner: z.string(),
-  doneWhen: z.string(),
+  task: Long,
+  owner: Short,
+  doneWhen: Long,
 });
 
 export const MastermindOut = z.object({
-  summary: z.string(),
-  assumptions: z.array(z.string()),
-  steps: z.array(Step).min(4).transform((s) => s.slice(0, 8)),
+  summary: Long,
+  assumptions: z.array(Long).max(MAX_ITEMS),
+  steps: z.array(Step).min(4).max(MAX_ITEMS).transform((s) => s.slice(0, 8)),
 });
 export type MastermindOut = z.infer<typeof MastermindOut>;
 
 export const Plan = z.object({
   schedule: z.array(
     z.object({
-      start: z.string(),
-      end: z.string(),
-      activity: z.string(),
-      owner: z.string().nullish(), // models often send null for optional keys
+      start: Short,
+      end: Short,
+      activity: Long,
+      owner: Short.nullish(), // models often send null for optional keys
     }),
-  ),
+  ).max(MAX_ITEMS),
   budget: z.array(
     z.object({
-      category: z.string(),
+      category: Short,
       amount: z.number().int(),
-      note: z.string(),
+      note: Long,
     }),
-  ),
+  ).max(MAX_ITEMS),
   checklist: z.array(
     z.object({
-      task: z.string(),
-      dueBy: z.string(),
-      owner: z.string().nullish(), // models often send null for optional keys
+      task: Long,
+      dueBy: Short,
+      owner: Short.nullish(), // models often send null for optional keys
     }),
-  ),
+  ).max(MAX_ITEMS),
 });
 export type Plan = z.infer<typeof Plan>;
 
 const Issue = z.object({
   severity: z.enum(["high", "medium", "low"]),
   section: Section,
-  problem: z.string(),
-  fix: z.string(),
+  problem: Long,
+  fix: Long,
 });
 export type Issue = z.infer<typeof Issue>;
 
 export const Review = z.object({
   verdict: z.enum(["pass", "revise"]),
-  issues: z.array(Issue),
-  risks: z.array(z.string()),
+  issues: z.array(Issue).max(MAX_ITEMS),
+  risks: z.array(Long).max(MAX_ITEMS),
 });
 export type Review = z.infer<typeof Review>;

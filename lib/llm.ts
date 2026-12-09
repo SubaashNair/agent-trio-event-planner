@@ -7,6 +7,9 @@ type Message = { role: "system" | "user" | "assistant"; content: string };
 /** A model call failed in a way the user should see (timeout, bad reply, missing key). */
 export class AgentError extends Error {}
 
+/** Shown to the client when the model settings are missing; the log names the env vars. */
+export const NOT_CONFIGURED = "The server is not configured to run plans right now.";
+
 const MIN_CALL_MS = 1_000;
 // Go's client rules: name the app in the user agent and send a stable session ID per conversation.
 const USER_AGENT = "ai-event-planner/1.0";
@@ -41,7 +44,10 @@ export function usesGoEndpoint(env: Record<string, string | undefined> = process
 
 async function complete(messages: Message[], { signal, deadline, sessionId }: CallContext): Promise<string> {
   const cfg = llmConfig();
-  if (!cfg.key || !cfg.model) throw new AgentError("Server is missing OPENCODE_API_KEY or OPENCODE_MODEL.");
+  if (!cfg.key || !cfg.model) {
+    console.error("Server is missing OPENCODE_API_KEY or OPENCODE_MODEL."); // details stay in the server log
+    throw new AgentError(NOT_CONFIGURED);
+  }
 
   // Each call gets its own timeout, but never past the run's overall deadline.
   const timeoutMs = Math.min(cfg.timeoutMs, deadline - Date.now());

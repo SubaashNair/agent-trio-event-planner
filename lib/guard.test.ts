@@ -41,6 +41,7 @@ test("guard.check: demo window closes after ACCESS_UNTIL and an invalid value fa
   const broken = g.check("c", at("2026-12-09T10:00:00Z"), { ...cfg, accessUntil: "not a date" });
   assert.equal(broken.ok, false);
   assert.equal(!broken.ok && broken.status, 503);
+  assert.doesNotMatch(!broken.ok ? broken.error : "", /ACCESS_UNTIL/, "no env var names reach the client");
 });
 
 test("guard.check: a closed demo does not use up the IP's allowance", () => {

@@ -2,7 +2,7 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { chatJSON, AgentError, type CallContext } from "./llm.ts";
+import { chatJSON, AgentError, NOT_CONFIGURED, type CallContext } from "./llm.ts";
 
 const Shape = z.object({ n: z.number() });
 const realFetch = globalThis.fetch;
@@ -66,9 +66,9 @@ test("chatJSON reports an HTTP failure as AgentError", async () => {
 test("chatJSON refuses to call without a key or model", async () => {
   mockFetch(['{"n": 1}']);
   setEnv("OPENCODE_API_KEY", undefined);
-  await assert.rejects(chatJSON(Shape, "sys", "user", ctx()), (e) => e instanceof AgentError && /OPENCODE_API_KEY/.test(e.message));
+  await assert.rejects(chatJSON(Shape, "sys", "user", ctx()), (e) => e instanceof AgentError && e.message === NOT_CONFIGURED && !/OPENCODE/.test(e.message));
   setEnv("OPENCODE_API_KEY", "test-key");
   setEnv("OPENCODE_MODEL", "");
-  await assert.rejects(chatJSON(Shape, "sys", "user", ctx()), (e) => e instanceof AgentError && /OPENCODE_MODEL/.test(e.message));
+  await assert.rejects(chatJSON(Shape, "sys", "user", ctx()), (e) => e instanceof AgentError && e.message === NOT_CONFIGURED);
   assert.equal(calls.length, 0);
 });
