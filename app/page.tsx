@@ -1,69 +1,251 @@
-import Image from "next/image";
+"use client";
+
+import Link from "next/link";
+import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import type { TrioEvent } from "@/lib/trio";
+import type { EventDraft } from "@/lib/schemas";
+import { Describe } from "./describe";
+import { PlanView, StepsView, ReviewView, Stats } from "./plan-view";
+import { AgentCards, AgentChip, AGENTS } from "./agents";
+
+// Today's date, read on the client only: "" during prerender, the real date after hydration.
+const noSubscribe = () => () => {};
+const todayLocal = () => new Date().toLocaleDateString("en-CA");
+const useToday = () => useSyncExternalStore(noSubscribe, todayLocal, () => "");
+
+/** Reads NDJSON events. Returns true only if the run ended with a "done" or "error" event. */
+async function readStream(res: Response, onEvent: (e: TrioEvent) => void): Promise<boolean> {
+  if (!res.body) throw new Error("Empty response stream.");
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let finished = false;
+  const handle = (line: string) => {
+    const ev = JSON.parse(line) as TrioEvent;
+    if (ev.type === "done" || ev.type === "error") finished = true;
+    onEvent(ev);
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    lines.filter(Boolean).forEach(handle);
+  }
+  if (buffer.trim()) handle(buffer.trim()); // last line without a trailing newline
+  return finished;
+}
+
+interface PlanRequest {
+  eventType: string;
+  date: string;
+  budget: number;
+  currency: string;
+  guests: number;
+  notes: string;
+}
 
 export default function Home() {
+  const [events, setEvents] = useState<TrioEvent[]>([]);
+  const [error, setError] = useState("");
+  const [running, setRunning] = useState(false);
+  const [currency, setCurrency] = useState("MYR");
+  const [request, setRequest] = useState<PlanRequest | null>(null); // the last run's inputs, for the results strip
+  const [draft, setDraft] = useState<EventDraft>({}); // from Describe; the fields below stay editable
+  const today = useToday();
+  const formRef = useRef<HTMLFormElement>(null);
+  const busy = useRef(false); // a ref, not state: the dictation handler calls runPlan from an older render
+
+  /** A new draft fills what it heard; anything it did not hear keeps what is already in the fields. */
+  function applyDraft(d: EventDraft, autoPlan: boolean): EventDraft {
+    const f = new FormData(formRef.current ?? undefined);
+    const typed = (name: string) => String(f.get(name) ?? "").trim() || null;
+    const merged: EventDraft = {
+      eventType: d.eventType ?? typed("eventType"),
+      date: d.date ?? typed("date"),
+      budget: d.budget ?? (Number(typed("budget")) || null),
+      currency: d.currency ?? typed("currency"),
+      guests: d.guests ?? (Number(typed("guests")) || null),
+      notes: d.notes ?? typed("notes"),
+    };
+    setDraft(merged);
+    // Said "done" and nothing is missing: go straight to planning.
+    if (autoPlan && merged.eventType && merged.date && merged.budget && merged.guests) {
+      void runPlan({
+        eventType: merged.eventType,
+        date: merged.date,
+        budget: merged.budget,
+        currency: merged.currency ?? "MYR",
+        guests: merged.guests,
+        notes: merged.notes ?? "",
+      });
+    }
+    return merged;
+  }
+
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    void runPlan({
+      eventType: String(f.get("eventType")),
+      date: String(f.get("date")),
+      budget: Number(f.get("budget")),
+      currency: String(f.get("currency") ?? "").trim() || "MYR",
+      guests: Number(f.get("guests")),
+      notes: String(f.get("notes") ?? ""),
+    });
+  }
+
+  async function runPlan(body: PlanRequest) {
+    if (busy.current) return;
+    busy.current = true;
+    setCurrency(body.currency.toUpperCase());
+    setRequest(body);
+    setEvents([]);
+    setError("");
+    setRunning(true);
+    try {
+      const res = await fetch("/api/plan", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const j: unknown = await res.json().catch(() => null);
+        const msg = (j as { error?: unknown } | null)?.error;
+        setError(typeof msg === "string" && msg ? msg : `Request failed (${res.status}).`);
+        return;
+      }
+      const finished = await readStream(res, (ev) => (ev.type === "error" ? setError(ev.error) : setEvents((prev) => [...prev, ev])));
+      if (!finished) setError("The request ended before the plan finished. Please try again.");
+    } catch {
+      setError("Connection lost. Please try again.");
+    } finally {
+      busy.current = false;
+      setRunning(false);
+    }
+  }
+
+  const done = events.find((e) => e.type === "done");
+  const lastStatus = [...events].reverse().find((e) => e.type === "status");
+
+  const active = running && lastStatus?.type === "status" ? lastStatus.agent : undefined;
+  const rounds = events.filter((e) => e.type === "review").length;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <>
+      <header className="border-b-2 border-ink bg-card">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
+          <Link href="/" className="flex items-center gap-3 font-display text-lg leading-none">
+            <span className="flex" aria-hidden>
+              <span className="size-4 border-2 border-ink bg-signal" />
+              <span className="-ml-1 mt-1 size-4 border-2 border-ink bg-mint" />
+              <span className="-ml-1 mt-2 size-4 border-2 border-ink bg-lilac" />
+            </span>
+            Agent Trio
+          </Link>
+          <p className="hidden text-sm sm:block">Built for PromptWars x Syntax Squad</p>
+        </div>
+      </header>
+
+      <main className="mx-auto grid w-full max-w-6xl gap-12 px-5 py-10 sm:py-14">
+        <section className="grid items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
+          <div className="grid gap-5">
+            <h1 className="font-display text-[2.6rem] leading-[1.02] tracking-[-0.03em] text-balance sm:text-6xl">
+              Three agents plan your event.
+              <br />
+              <span className="stripe">One tries to <span className="whitespace-nowrap">break it.</span></span>
+            </h1>
+            <p className="max-w-[58ch] text-lg leading-relaxed">
+              Say or type what you&apos;re planning. You get a schedule, a budget split and a checklist that has
+              already survived a round of hard questions.
+            </p>
+          </div>
+          <AgentCards active={active} />
+        </section>
+
+        <section className="grid gap-6 lg:grid-cols-2" aria-label="Your event">
+          <div className="panel grid content-start gap-4 p-5 sm:p-6">
+            <h2 className="font-display text-2xl">1. Describe it</h2>
+            <Describe disabled={running} onDraft={applyDraft} />
+          </div>
+
+          {/* Remount on a new draft so its values become the fields' defaults. */}
+          <form ref={formRef} key={JSON.stringify(draft)} onSubmit={onSubmit} className="panel grid content-start gap-4 p-5 sm:grid-cols-2 sm:p-6">
+            <h2 className="font-display text-2xl sm:col-span-2">2. Check the details</h2>
+            <label className="grid gap-1.5"><span className="label">Event type</span><input name="eventType" defaultValue={draft.eventType ?? ""} required minLength={2} maxLength={60} placeholder="College fest" className="field" /></label>
+            <label className="grid gap-1.5"><span className="label">Date</span><input name="date" type="date" defaultValue={draft.date ?? ""} required min={today || undefined} className="field" /></label>
+            <label className="grid gap-1.5"><span className="label">Budget</span><input name="budget" type="number" defaultValue={draft.budget ?? ""} required min={1} max={10_000_000} step={1} className="field font-mono" /></label>
+            <label className="grid gap-1.5"><span className="label">Currency</span><input name="currency" defaultValue={draft.currency ?? "MYR"} maxLength={3} pattern="[A-Za-z]{3}" className="field font-mono uppercase" /></label>
+            <label className="grid gap-1.5"><span className="label">Guests</span><input name="guests" type="number" defaultValue={draft.guests ?? ""} required min={1} max={100_000} step={1} className="field font-mono" /></label>
+            <label className="grid gap-1.5 sm:col-span-2"><span className="label">Notes <span className="font-normal">(optional)</span></span><textarea name="notes" defaultValue={draft.notes ?? ""} maxLength={500} rows={2} placeholder="Venue, start time, theme, dietary needs" className="field" /></label>
+            <button disabled={running} className="btn btn-primary sm:col-span-2 text-lg">
+              {running ? `${active ? AGENTS[active].name : "Starting"} is working…` : "Plan my event"}
+            </button>
+          </form>
+        </section>
+
+        {error && (
+          <p role="alert" className="border-2 border-ink bg-alarm/25 p-4 font-medium shadow-[4px_4px_0_var(--color-ink)]">
+            {error}
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        )}
+
+        {done?.type === "done" && (
+          <section className="grid gap-6" aria-labelledby="plan-title">
+            <h2 id="plan-title" className="font-display text-4xl tracking-[-0.02em]">Your plan</h2>
+            <Stats result={done.result} rounds={rounds} currency={currency} guests={request?.guests} />
+            {done.result.review.verdict === "revise" && (
+              <p className="border-2 border-ink bg-signal/40 p-4">
+                Some issues are still open{done.result.stoppedEarly ? ", because the run stopped early to stay within the time limit" : " after the last review round"}. They&apos;re listed under &quot;How the agents worked&quot; below.
+              </p>
+            )}
+            {done.result.review.risks.length > 0 && (
+              <div className="border-2 border-ink bg-alarm/20 p-4">
+                <h3 className="font-bold">Risks to keep an eye on</h3>
+                <ul className="mt-2 list-disc space-y-1 pl-5">{done.result.review.risks.map((r, i) => <li key={i}>{r}</li>)}</ul>
+              </div>
+            )}
+            {/* Per-guest cost is already in the strip above. */}
+            {done.result.warnings.filter((w) => !w.startsWith("Total budget per guest")).length > 0 && (
+              <ul className="list-disc space-y-1 pl-5 text-sm">
+                {done.result.warnings.filter((w) => !w.startsWith("Total budget per guest")).map((w) => <li key={w}>{w}</li>)}
+              </ul>
+            )}
+            <PlanView plan={done.result.plan} currency={currency} />
+          </section>
+        )}
+
+        {(running || events.some((e) => e.type !== "status")) && events.length > 0 && (
+          // The plan is the output; the agents' back-and-forth stays one click away.
+          <details className="panel p-5 sm:p-6" open={running || undefined}>
+            <summary className="cursor-pointer font-display text-2xl">How the agents worked</summary>
+            <ol className="mt-5 grid gap-5 border-l-2 border-ink pl-5">
+              {events.map((ev, i) => {
+                if (ev.type === "steps") return (
+                  <li key={i} className="grid gap-2"><p className="flex items-center gap-2"><AgentChip id="mastermind" /> split the work into steps</p><StepsView steps={ev.steps} /></li>
+                );
+                if (ev.type === "plan") return (
+                  <li key={i}><p className="flex items-center gap-2"><AgentChip id="workhorse" /> built plan version {ev.round + 1}</p></li>
+                );
+                if (ev.type === "review") return (
+                  <li key={i} className="grid gap-2">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <AgentChip id="devils-advocate" /> round {ev.round + 1}:{" "}
+                      <strong>{ev.review.verdict === "pass" ? "passed" : "sent it back"}</strong>
+                    </p>
+                    <ReviewView review={ev.review} />
+                  </li>
+                );
+                return null;
+              })}
+              {active && (
+                <li className="animate-pulse"><p className="flex items-center gap-2"><AgentChip id={active} /> is working…</p></li>
+              )}
+            </ol>
+          </details>
+        )}
       </main>
-    </div>
+    </>
   );
 }
