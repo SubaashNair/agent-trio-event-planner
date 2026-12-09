@@ -1,12 +1,9 @@
 // Happy paths for the POST handlers with fetch mocked: no API key or network needed.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import * as nodeModule from "node:module";
+import { registerHooks } from "node:module"; // Node >= 22.15
 
 // Resolve "@/..." and extensionless imports for plain node, as in api.test.ts.
-type Resolved = { url: string };
-type ResolveHook = (specifier: string, context: unknown, next: (specifier: string, context?: unknown) => Resolved) => Resolved;
-const { registerHooks } = nodeModule as unknown as { registerHooks: (hooks: { resolve: ResolveHook }) => void };
 const root = new URL("../", import.meta.url);
 registerHooks({
   resolve(specifier, context, next) {

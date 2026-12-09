@@ -2,13 +2,9 @@
 // model call, so no API key or network is needed.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import * as nodeModule from "node:module";
+import { registerHooks } from "node:module"; // Node >= 22.15
 
 // Next resolves "@/..." and extensionless imports; plain node does not. Teach it both for this file.
-// registerHooks is in Node >= 22.15; @types/node 20 does not declare it yet.
-type Resolved = { url: string };
-type ResolveHook = (specifier: string, context: unknown, next: (specifier: string, context?: unknown) => Resolved) => Resolved;
-const { registerHooks } = nodeModule as unknown as { registerHooks: (hooks: { resolve: ResolveHook }) => void };
 const root = new URL("../", import.meta.url);
 registerHooks({
   resolve(specifier, context, next) {

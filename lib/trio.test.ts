@@ -1,12 +1,9 @@
 // runTrio against a mocked fetch: the three agents' replies are scripted, no network needed.
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import * as nodeModule from "node:module";
+import { registerHooks } from "node:module"; // Node >= 22.15
 
 // trio.ts uses extensionless imports (as Next allows); teach plain node to resolve them, as in api.test.ts.
-type Resolved = { url: string };
-type ResolveHook = (specifier: string, context: unknown, next: (specifier: string, context?: unknown) => Resolved) => Resolved;
-const { registerHooks } = nodeModule as unknown as { registerHooks: (hooks: { resolve: ResolveHook }) => void };
 registerHooks({
   resolve(specifier, context, next) {
     try {
