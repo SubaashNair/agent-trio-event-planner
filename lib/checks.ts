@@ -80,6 +80,10 @@ function warn(plan: Plan, input: Input): string[] {
   return warnings;
 }
 
+/**
+ * Deterministic plan checks: budget sum and contingency, schedule times and overlaps, checklist dates.
+ * `failures` must be fixed; `warnings` (cost per guest, food share) are shown but never block.
+ */
 export function runChecks(plan: Plan, input: Input, today: string): Checks {
   const failures = [...checkBudget(plan, input), ...checkSchedule(plan), ...checkChecklist(plan, input, today)];
   return { ok: failures.length === 0, failures, warnings: warn(plan, input) };

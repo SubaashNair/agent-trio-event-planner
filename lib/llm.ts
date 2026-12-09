@@ -4,6 +4,7 @@ import { positiveInt } from "./util.ts";
 
 type Message = { role: "system" | "user" | "assistant"; content: string };
 
+/** A model call failed in a way the user should see (timeout, bad reply, missing key). */
 export class AgentError extends Error {}
 
 const MIN_CALL_MS = 1_000;

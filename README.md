@@ -158,6 +158,31 @@ The API key stays on the server. Model calls go to the OpenCode Go endpoint with
 
 [![CI](https://github.com/SubaashNair/agent-trio-event-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/SubaashNair/agent-trio-event-planner/actions/workflows/ci.yml)
 
+## Problem statement alignment
+
+The brief is an AI event manager. Each core event-manager need maps to a feature and the code behind it:
+
+| Event-manager need | Feature | Where |
+|---|---|---|
+| Voice intake | Describe the event out loud or in a sentence; the Intake agent fills the form for you to check | `app/describe.tsx`, `app/api/intake/route.ts`, `INTAKE_PROMPT` in `lib/prompts.ts` |
+| Planning | Mastermind breaks the event into 4 to 8 owned steps with assumptions | `MASTERMIND_PROMPT`, `lib/trio.ts` |
+| Budgeting | Budget lines that sum to the total, a 5 to 10% contingency, cost per guest, food share; arithmetic is fixed in code | `lib/checks.ts` (`runChecks`, `fixBudgetSum`), `app/plan-view.tsx` |
+| Scheduling | Event-day timeline with valid, non-overlapping time slots | `lib/checks.ts`, `app/plan-view.tsx` |
+| Checklist and vendors | Tasks with owners and due dates between today and the event day; tickable in the UI | `WORKHORSE_PROMPT`, `lib/checks.ts`, `app/plan-view.tsx` |
+| Risk review | Devil's Advocate reviews each draft, sends it back with issues and lists remaining risks | `DEVILS_ADVOCATE_PROMPT`, `lib/trio.ts`, `app/page.tsx` |
+| Live progress | Streamed agent timeline so the planner sees who is working | `app/agents.tsx`, `app/page.tsx`, `app/api/plan/route.ts` |
+
+## Security
+
+See also [SECURITY.md](SECURITY.md).
+
+- **Input validation:** every request body is parsed with zod schemas (`lib/schemas.ts`): length caps, positive integer amounts, 3-letter currency, real calendar dates; past event dates are refused. Model output is validated with zod too before it is used.
+- **Body size limit:** request bodies over 4 KB are refused with 413 before parsing.
+- **Abuse limits:** per-IP hourly rate limit, a daily run cap spent only by valid requests, a demo cut-off date and a usage-meter check (`lib/guard.ts`). The client IP is taken only from headers Vercel sets, so a client cannot spoof it.
+- **Keys stay server-side:** the model API key is read only in server code (`lib/llm.ts`, API routes); it is never sent to the browser and has no `NEXT_PUBLIC_` prefix.
+- **No secrets in the repo:** `.env*` files are git- and Vercel-ignored; a test checks that `.env.example` holds no real key. CI needs no secrets.
+- **Prompt injection:** event details are passed to the models as fenced JSON marked "data, not instructions", and deterministic checks in code override the models on budget, time and date facts.
+
 ## Accessibility
 
 Built to WCAG 2.1 AA and checked with the jsx-a11y recommended lint rules.
@@ -178,7 +203,8 @@ Built to WCAG 2.1 AA and checked with the jsx-a11y recommended lint rules.
 Run the tests (Node's built-in test runner, no extra dependencies):
 
 ```bash
-npm test          # 42 tests
+npm test          # 74 tests
+npm run test:coverage # same tests with Node's built-in coverage report
 npm run typecheck # next typegen && tsc --noEmit
 npm run lint      # ESLint with jsx-a11y recommended rules
 ```
@@ -186,8 +212,8 @@ npm run lint      # ESLint with jsx-a11y recommended rules
 What is covered (all in `lib/*.test.ts`):
 
 - **Automatic checks:** budget sums to the total and the budget auto-fix, the 5 to 10% contingency line, overlapping or invalid time slots, checklist dates, cost per guest.
-- **Schemas and input validation:** valid and invalid event inputs and agent outputs, real dates, positive integers.
-- **Guardrails:** rate limit, daily cap, usage cap, client IP from Vercel headers.
+- **Schemas and input validation:** valid and invalid event inputs and agent outputs, boundary values, unknown keys dropped, real dates (leap years), positive integers.
+- **Guardrails:** sliding hourly rate limit per IP, daily cap with UTC-midnight reset, demo window (including a misconfigured `ACCESS_UNTIL` failing closed), usage cap, client IP from Vercel headers only.
 - **API routes:** the 400 and 413 responses of `/api/plan` and `/api/intake`, with the guard settings pinned so local env files cannot change the result.
 - **Model client:** JSON extraction.
 - **Prompt sync:** README.md and PROMPTS.md show the prompts exactly as written in `lib/prompts.ts`.
