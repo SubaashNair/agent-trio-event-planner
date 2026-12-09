@@ -35,7 +35,9 @@ const SPEECH_ERRORS: Record<string, string> = {
   "not-allowed": "Microphone access is blocked. Allow it in the browser, or type instead.",
   "service-not-allowed": "Microphone access is blocked. Allow it in the browser, or type instead.",
   "audio-capture": "No microphone was found. You can type instead.",
-  network: "Dictation needs an internet connection. You can type instead.",
+  // "network" means the browser could not reach its own speech service (Brave, Arc, in-app browsers, VPNs),
+  // not that the user is offline: this page loaded fine.
+  network: "This browser can't reach its speech service, so dictation won't work here. Type your event instead, or open this page in Chrome, Edge or Safari.",
 };
 
 // Saying this word at the end of a phrase stops dictation, fills the details and starts planning.
@@ -54,7 +56,9 @@ interface DescribeProps {
 
 /** Say or type the event in plain words; the Intake agent turns it into the details below. */
 export function Describe({ disabled, onDraft }: DescribeProps) {
-  const canDictate = useCanDictate();
+  const speechSupported = useCanDictate();
+  const [speechUnreachable, setSpeechUnreachable] = useState(false); // hide the mic once the service is known to fail
+  const canDictate = speechSupported && !speechUnreachable;
   const [text, setText] = useState("");
   const [interim, setInterim] = useState("");
   const [listening, setListening] = useState(false);
@@ -94,6 +98,7 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
     };
     rec.onerror = (e) => {
       if (e.error === "no-speech" || e.error === "aborted") return;
+      if (e.error === "network") setSpeechUnreachable(true);
       setNote({ kind: "error", text: SPEECH_ERRORS[e.error] ?? "Dictation stopped. You can try again or type instead." });
     };
     rec.onend = () => {
@@ -178,7 +183,7 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
         >
           {filling ? "Reading…" : "Fill in the details"}
         </button>
-        {!canDictate && <span className="text-sm">Dictation works in Chrome, Edge and Safari. You can type here instead.</span>}
+        {!speechSupported && <span className="text-sm">Dictation works in Chrome, Edge and Safari. You can type here instead.</span>}
       </div>
       {note && (
         <p role={note.kind === "error" ? "alert" : "status"} className={`border-2 border-ink p-3 text-sm ${note.kind === "error" ? "bg-alarm/25" : "bg-mint/40"}`}>
