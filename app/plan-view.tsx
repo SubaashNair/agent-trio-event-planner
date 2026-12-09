@@ -73,7 +73,7 @@ function BudgetView({ plan, currency }: PlanViewProps) {
         ))}
       </div>
       {/* Scrolls sideways on narrow screens; focusable so keyboard users can scroll it too. */}
-      <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-labelledby="budget-title">
+      <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Budget table, scrollable">
       <table className="w-full text-[0.95rem]">
         <caption className="sr-only">Budget split by category, in {currency}</caption>
         <thead className="sr-only">
