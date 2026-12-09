@@ -86,3 +86,17 @@ test("/api/plan rate-limits one IP after the hourly allowance", async () => {
   assert.match(limited.headers.get("retry-after") ?? "", /^3[56]\d\d$/); // about an hour
   await expectError(limited, 429, /Too many requests/);
 });
+
+test("both routes refuse a cross-site Origin with 403 before the guard, and allow same host", async () => {
+  const withOrigin = (origin: string, host: string) =>
+    new Request("http://localhost/api", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin, host, "x-vercel-forwarded-for": `10.1.0.${++ip}` },
+      body: "{",
+    });
+  await expectError(await plan.POST(withOrigin("https://evil.example", "app.example.com")), 403, "Cross-site requests are not allowed.");
+  await expectError(await intake.POST(withOrigin("https://evil.example", "app.example.com")), 403, "Cross-site requests are not allowed.");
+  // Same host passes the check and reaches the body parsing.
+  await expectError(await plan.POST(withOrigin("https://app.example.com", "app.example.com")), 400, "Body must be JSON.");
+  await expectError(await intake.POST(withOrigin("https://app.example.com", "app.example.com")), 400, "Body must be JSON.");
+});

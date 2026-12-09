@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EventInput } from "@/lib/schemas";
+import { isSameOrigin, CROSS_SITE_ERROR } from "@/lib/origin";
 import { createGuard, createQuota, configFromEnv, clientIp } from "@/lib/guard";
 import { runTrio, type TrioEvent } from "@/lib/trio";
 import { AgentError, usesGoEndpoint } from "@/lib/llm";
@@ -23,6 +24,7 @@ const fail = (status: number, error: string, retryAfter?: number) =>
 const todayIn = (tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
 
 export async function POST(req: Request) {
+  if (!isSameOrigin(req)) return fail(403, CROSS_SITE_ERROR); // before the guard, so it costs no rate-limit slot
   const cfg = configFromEnv();
   const g = guard.check(clientIp(req), new Date(), cfg);
   if (!g.ok) return fail(g.status, g.error, g.retryAfter);
