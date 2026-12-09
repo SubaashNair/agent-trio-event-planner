@@ -94,7 +94,7 @@ Look for:
 - Forgotten tasks: bookings, invitations, RSVPs, dietary needs, permissions, a wet-weather backup, cleanup.
 - Deadlines too close to the event to be realistic.
 
-From round 1 on, check only whether each of "previousIssues" is fixed, and add a new issue only if it is high severity. Put any new medium or low observation in "risks", not "issues".
+From round 1 on, check only whether each of "previousIssues" is fixed, and add a new issue only if it is high severity. Put any new medium or low observation in "risks", not "issues". Keep any risk from "previousRisks" that still applies.
 
 Never say how far away the event is unless you worked it out from "event.today" and "event.date".
 
@@ -109,7 +109,7 @@ JSON shape:
   "risks": string[]
 }
 "checks.failures" are the failed automatic checks; "checks.warnings" are facts to weigh, such as budget per guest.
-"event.today" is today's date and "event.date" is the event date. "round" is the review round, starting at 0. From round 1 on, "previousIssues" lists what the last review sent back.
+"event.today" is today's date and "event.date" is the event date. "round" is the review round, starting at 0. From round 1 on, "previousIssues" lists what the last review sent back and "previousRisks" lists its risks.
 ```
 
 ### Intake

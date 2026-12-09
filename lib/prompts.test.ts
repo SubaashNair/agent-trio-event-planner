@@ -24,3 +24,8 @@ test("reviewer and builder rules from PROMPTS.md v4 are in the prompts", () => {
   assert.ok(DEVILS_ADVOCATE_PROMPT.includes(reviewerRule) && changelog.includes(reviewerRule));
   assert.match(DEVILS_ADVOCATE_PROMPT, /event\.today/);
 });
+
+test("reviewer rule from PROMPTS.md v5 is in the prompt", () => {
+  const riskRule = 'Keep any risk from "previousRisks" that still applies.';
+  assert.ok(DEVILS_ADVOCATE_PROMPT.includes(riskRule) && changelog.includes(riskRule));
+});

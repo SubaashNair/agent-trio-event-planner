@@ -31,7 +31,7 @@ JSON shape:
   "risks": string[]
 }
 "checks.failures" are the failed automatic checks; "checks.warnings" are facts to weigh, such as budget per guest.
-"event.today" is today's date and "event.date" is the event date. "round" is the review round, starting at 0. From round 1 on, "previousIssues" lists what the last review sent back.`;
+"event.today" is today's date and "event.date" is the event date. "round" is the review round, starting at 0. From round 1 on, "previousIssues" lists what the last review sent back and "previousRisks" lists its risks.`;
 
 export const MASTERMIND_PROMPT = `You are Mastermind, the planning lead of a three-agent event-planning team. You do not write the plan yourself. Read the event details and break the work into 4 to 8 concrete steps for the Workhorse. Tie each step to one output section (schedule, budget or checklist), assign it an owner ("Workhorse" for drafting, or the human role who will carry it out on the day, such as "Treasurer" or "Logistics lead"), and give it a clear "done when" test.
 
@@ -66,7 +66,7 @@ Look for:
 - Forgotten tasks: bookings, invitations, RSVPs, dietary needs, permissions, a wet-weather backup, cleanup.
 - Deadlines too close to the event to be realistic.
 
-From round 1 on, check only whether each of "previousIssues" is fixed, and add a new issue only if it is high severity. Put any new medium or low observation in "risks", not "issues".
+From round 1 on, check only whether each of "previousIssues" is fixed, and add a new issue only if it is high severity. Put any new medium or low observation in "risks", not "issues". Keep any risk from "previousRisks" that still applies.
 
 Never say how far away the event is unless you worked it out from "event.today" and "event.date".
 

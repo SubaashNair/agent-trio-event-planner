@@ -21,3 +21,7 @@ Prompts live in `lib/prompts.ts`. Log every change here: what changed, why, and 
 - Devil's Advocate: added "Never say how far away the event is unless you worked it out from "event.today" and "event.date"." Why: a guessed lead time can turn into a wrong "deadline too close" issue; the code supplies `event.today`, so the reviewer can work it out instead.
 - Devil's Advocate shape block: added ""event.today" is today's date and "event.date" is the event date. "round" is the review round, starting at 0. From round 1 on, "previousIssues" lists what the last review sent back." `lib/trio.ts` now sends `round` and `previousIssues` (the issues the last review sent back) in the reviewer's input. The output JSON schema and the HTTP API are unchanged.
 - README.md `## Prompts` holds the full text of every prompt; `lib/prompts.test.ts` fails if it drifts from `lib/prompts.ts`.
+
+## v5 (2026-12-09, keep earlier risks)
+- Devil's Advocate: added "Keep any risk from "previousRisks" that still applies." Why: from round 1 on the reviewer only saw `previousIssues`, so a risk raised in an earlier round (such as a budget too small for the guest count) could vanish from the final review.
+- Devil's Advocate shape block: "From round 1 on, "previousIssues" lists what the last review sent back" now ends "and "previousRisks" lists its risks." `lib/trio.ts` now sends `previousRisks` (the last review's `risks`) in the reviewer's input. The output JSON schema and the HTTP API are unchanged.
