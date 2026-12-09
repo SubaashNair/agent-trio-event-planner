@@ -2,13 +2,18 @@
   "name": "event-planner",
   "version": "0.1.0",
   "private": true,
+  "description": "Agent Trio: an AI event manager that plans, budgets, schedules and reviews events",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --test lib/*.test.ts"
+    "test": "node --test lib/*.test.ts",
+    "test:coverage": "node --test --experimental-test-coverage lib/*.test.ts"
   },
   "dependencies": {
     "next": "16.5.1",

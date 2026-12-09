@@ -12,6 +12,7 @@ export type GuardConfig = {
   maxRunsPerDay: number; // MAX_RUNS_PER_DAY
 };
 
+/** Read the guard settings from env vars; blank or invalid numbers fall back to safe defaults. */
 export const configFromEnv = (env: Record<string, string | undefined> = process.env): GuardConfig => ({
   accessUntil: env.ACCESS_UNTIL?.trim() || undefined,
   perIpPerHour: positiveInt(env.RATE_LIMIT_PER_HOUR, 6),
@@ -21,8 +22,9 @@ export const configFromEnv = (env: Record<string, string | undefined> = process.
 const HOUR_MS = 60 * 60 * 1000;
 const PRUNE_ABOVE_IPS = 1_000;
 
-// ponytail: in-memory state is per serverless instance, so limits are per instance.
+// NOTE: in-memory state is per serverless instance, so limits are per instance.
 // For a hard global cap add a Vercel Firewall rate-limit rule on /api/plan (or Upstash Redis).
+/** In-memory abuse guard: `check` enforces the demo window and per-IP hourly rate, `takeRun` the daily cap. */
 export function createGuard() {
   const hits = new Map<string, number[]>(); // mutated in place: cloning per request was O(n)
   let day = { key: "", count: 0 };
@@ -84,6 +86,7 @@ const USAGE_URL = "https://opencode.ai/inference/go/v1/usage";
 const USAGE_CACHE_MS = 60_000;
 const USAGE_TIMEOUT_MS = 5_000;
 
+/** Block when the monthly meter is at or above the cap, or any usage meter reports "rate-limited". */
 export function quotaVerdict(usage: Usage, maxMonthlyPercent: number): GuardResult {
   if (usage.monthly.percent >= maxMonthlyPercent) {
     return { ok: false, status: 429, error: "This demo has used up its model budget." };
@@ -110,9 +113,10 @@ async function fetchVerdict(fetchFn: typeof fetch, key: string, maxMonthlyPercen
   }
 }
 
-// ponytail: fails open when the usage endpoint is down, since the Go allowance is still the hard ceiling.
+// NOTE: fails open when the usage endpoint is down, since the Go allowance is still the hard ceiling.
 // Fail closed instead if you turn on Extra Usage. The 60s cache means a burst can overshoot the cap slightly.
 // Only real readings are cached, so a transient failure is retried on the next request.
+/** Usage-meter check with a 60s cache. Returns `{ ok: true }` when there is no key or the meters can't be read. */
 export function createQuota(fetchFn: typeof fetch = fetch) {
   let cached: { at: number; result: GuardResult } | undefined;
 
