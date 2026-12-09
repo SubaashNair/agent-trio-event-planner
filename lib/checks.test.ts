@@ -112,10 +112,12 @@ test("guard: env parsing fails safe (BUG-06)", () => {
   assert.equal(!typo.ok && typo.status, 503);
 });
 
-test("clientIp skips blank headers (BUG-12)", () => {
+test("clientIp trusts only Vercel-set headers and skips blanks", () => {
   const req = (h: Record<string, string>) => new Request("http://x", { headers: h });
-  assert.equal(clientIp(req({ "x-real-ip": "", "x-forwarded-for": "9.9.9.9, 1.1.1.1" })), "9.9.9.9");
-  assert.equal(clientIp(req({ "x-forwarded-for": " " })), "unknown");
+  assert.equal(clientIp(req({ "x-vercel-forwarded-for": "8.8.8.8", "x-real-ip": "1.1.1.1" })), "8.8.8.8");
+  assert.equal(clientIp(req({ "x-vercel-forwarded-for": " ", "x-real-ip": "1.1.1.1" })), "1.1.1.1");
+  // A client-supplied x-forwarded-for must not pick the rate-limit bucket.
+  assert.equal(clientIp(req({ "x-forwarded-for": "6.6.6.6" })), "unknown");
 });
 
 test("schedule: one long slot overlapping several (BUG-03), empty sections (BUG-10)", () => {

@@ -65,8 +65,13 @@ export function createGuard() {
   return { check, takeRun };
 }
 
+/**
+ * The visitor's IP from headers Vercel sets itself. Vercel overwrites client-sent IP headers, and
+ * x-vercel-forwarded-for survives any proxy in front. The first x-forwarded-for entry is ignored:
+ * off Vercel a client can set it to dodge the per-IP limit.
+ */
 export function clientIp(req: Request): string {
-  return req.headers.get("x-real-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+  return req.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
 // Global cap. Go's usage meters are shared by every instance, unlike the counters above.
