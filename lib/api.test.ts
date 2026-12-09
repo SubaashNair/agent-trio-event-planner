@@ -1,0 +1,68 @@
+// Calls the real POST handlers with bad requests. Every case returns before the quota check or any
+// model call, so no API key or network is needed.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as nodeModule from "node:module";
+
+// Next resolves "@/..." and extensionless imports; plain node does not. Teach it both for this file.
+// registerHooks is in Node >= 22.15; @types/node 20 does not declare it yet.
+type Resolved = { url: string };
+type ResolveHook = (specifier: string, context: unknown, next: (specifier: string, context?: unknown) => Resolved) => Resolved;
+const { registerHooks } = nodeModule as unknown as { registerHooks: (hooks: { resolve: ResolveHook }) => void };
+const root = new URL("../", import.meta.url);
+registerHooks({
+  resolve(specifier, context, next) {
+    const spec = specifier.startsWith("@/") ? new URL(specifier.slice(2), root).href : specifier;
+    try {
+      return next(spec, context);
+    } catch (err) {
+      if (/^(\.|file:)/.test(spec) && !/\.[cm]?[jt]sx?$/.test(spec)) return next(`${spec}.ts`, context);
+      throw err;
+    }
+  },
+});
+
+const plan = await import("../app/api/plan/route.ts");
+const intake = await import("../app/api/intake/route.ts");
+
+let ip = 0;
+const post = (body: string) =>
+  new Request("http://localhost/api", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-vercel-forwarded-for": `10.0.0.${++ip}` }, // fresh IP: never rate-limited
+    body,
+  });
+
+async function expectError(res: Response, status: number, message?: string | RegExp) {
+  assert.equal(res.status, status);
+  const j = (await res.json()) as { success: boolean; data: unknown; error: string };
+  assert.equal(j.success, false);
+  assert.equal(j.data, null);
+  if (typeof message === "string") assert.equal(j.error, message);
+  else if (message) assert.match(j.error, message);
+}
+
+const event = { eventType: "College fest", date: "2099-12-20", budget: 5000, currency: "MYR", guests: 200, notes: "" };
+
+test("/api/plan rejects invalid JSON, invalid input, past dates and oversize bodies", async () => {
+  await expectError(await plan.POST(post("{not json")), 400, "Body must be JSON.");
+  await expectError(await plan.POST(post(JSON.stringify({ ...event, budget: -5 }))), 400, /budget/);
+  await expectError(await plan.POST(post(JSON.stringify({ ...event, date: "2026-02-31" }))), 400, /real date/);
+  await expectError(await plan.POST(post(JSON.stringify({ ...event, date: "2000-01-01" }))), 400, "The event date is in the past.");
+  await expectError(await plan.POST(post(JSON.stringify({ ...event, notes: "x".repeat(5000) }))), 413, "Request too large.");
+});
+
+test("/api/intake rejects invalid JSON, too-short text and oversize bodies", async () => {
+  await expectError(await intake.POST(post("nope")), 400, "Body must be JSON.");
+  await expectError(await intake.POST(post(JSON.stringify({ text: "hi" }))), 400, /sentence or two/);
+  await expectError(await intake.POST(post(JSON.stringify({ words: "a college fest" }))), 400);
+  await expectError(await intake.POST(post(JSON.stringify({ text: "x".repeat(5000) }))), 413, "Request too large.");
+});
+
+test("/api/plan rate-limits one IP after the hourly allowance", async () => {
+  const same = () =>
+    new Request("http://localhost/api/plan", { method: "POST", headers: { "x-vercel-forwarded-for": "10.9.9.9" }, body: "{" });
+  const limit = Number(process.env.RATE_LIMIT_PER_HOUR) > 0 ? Number(process.env.RATE_LIMIT_PER_HOUR) : 6;
+  for (let i = 0; i < limit; i++) assert.equal((await plan.POST(same())).status, 400);
+  await expectError(await plan.POST(same()), 429, /Too many requests/);
+});
