@@ -56,10 +56,12 @@ export async function runTrio({ input, today, emit, signal, deadline }: RunOptio
   };
 
   let plan = await build(0);
+  let previousIssues: Issue[] | undefined; // what the last review sent back; the DA re-checks these
+  let previousRisks: string[] | undefined; // the last review's risks; the DA keeps those that still apply
   for (let round = 0; ; round++) {
     const checks = runChecks(plan, input, today);
     emit({ type: "status", agent: "devils-advocate", round });
-    const da = await chatJSON(Review, DEVILS_ADVOCATE_PROMPT, message({ event, plan, checks }), ctx);
+    const da = await chatJSON(Review, DEVILS_ADVOCATE_PROMPT, message({ event, round, plan, checks, previousIssues, previousRisks }), ctx);
 
     // Code owns the facts: failed checks are always high issues (the DA is told not to repeat them),
     // and the verdict is derived.
@@ -79,6 +81,8 @@ export async function runTrio({ input, today, emit, signal, deadline }: RunOptio
       emit({ type: "done", result });
       return result;
     }
+    previousIssues = issues;
+    previousRisks = review.risks;
     plan = await build(round + 1, issues, plan);
   }
 }

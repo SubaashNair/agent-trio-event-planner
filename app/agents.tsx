@@ -36,8 +36,9 @@ export function AgentCards({ active }: AgentCardsProps) {
             <div className="flex items-center justify-between gap-3">
               <AgentChip id={id} />
               {working && (
-                <span className="flex items-center gap-2 text-sm font-semibold" role="status">
-                  <span className={`size-2.5 border border-ink ${AGENTS[id].tint} animate-pulse`} aria-hidden />
+                // Announced by the page's single status line, so no live region here.
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <span className={`size-2.5 border border-ink ${AGENTS[id].tint} motion-safe:animate-pulse`} aria-hidden="true" />
                   Working
                 </span>
               )}

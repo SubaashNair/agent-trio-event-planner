@@ -20,13 +20,13 @@
 
 | ID | Severity | Criterion | File(s) | Summary | Status |
 |---|---|---|---|---|---|
-| BUG-15 | **High** | **Accessibility** | `app/layout.tsx`, `app/page.tsx`, `app/describe.tsx`, `app/plan-view.tsx` | WCAG 2.1 AA gaps: skip link, landmarks, focus-visible rings, `zinc-500` contrast, table `scope`/`caption`/overflow, `aria-hidden` icons, `aria-live`/`aria-busy`, `motion-safe` | Open |
-| BUG-16 | **High** | **Testing** | `lib/trio.ts`, `lib/llm.ts`, `lib/*.test.ts`, `app/api/**` | Zero tests for `runTrio`, `chatJSON`, `EventInput`/`MastermindOut`, and API routes; `lib/trio.ts` fails direct `node --test` import (missing `.ts` extensions) | Open |
-| BUG-17 | **High** | **Code Quality / UX** | `app/describe.tsx`, `app/page.tsx` | `SpeechRecognition` leaks mic on unmount & uncaught `rec.start()`; `fill()` drops pending `interim` text; `<form key={JSON.stringify(draft)}>` wipes manual edits & loses focus | Open |
-| BUG-18 | **High** | **Security** | `app/api/intake/route.ts`, `app/api/plan/route.ts`, `next.config.ts`, `lib/guard.ts` | `/api/intake` bypasses Go monthly `quota`; missing HTTP security headers in `next.config.ts`; full-body buffering & UTF-16 `.length` byte check; `clientIp` spoofing/length cap | Open |
+| BUG-15 | **High** | **Accessibility** | `app/layout.tsx`, `app/page.tsx`, `app/describe.tsx`, `app/plan-view.tsx` | WCAG 2.1 AA gaps: skip link, landmarks, focus-visible rings, `zinc-500` contrast, table `scope`/`caption`/overflow, `aria-hidden` icons, `aria-live`/`aria-busy`, `motion-safe` | Fixed |
+| BUG-16 | **High** | **Testing** | `lib/trio.ts`, `lib/llm.ts`, `lib/*.test.ts`, `app/api/**` | Zero tests for `runTrio`, `chatJSON`, `EventInput`/`MastermindOut`, and API routes; `lib/trio.ts` fails direct `node --test` import (missing `.ts` extensions) | Partial |
+| BUG-17 | **High** | **Code Quality / UX** | `app/describe.tsx`, `app/page.tsx` | `SpeechRecognition` leaks mic on unmount & uncaught `rec.start()`; `fill()` drops pending `interim` text; `<form key={JSON.stringify(draft)}>` wipes manual edits & loses focus | Partial |
+| BUG-18 | **High** | **Security** | `app/api/intake/route.ts`, `app/api/plan/route.ts`, `next.config.ts`, `lib/guard.ts` | `/api/intake` bypasses Go monthly `quota`; missing HTTP security headers in `next.config.ts`; full-body buffering & UTF-16 `.length` byte check; `clientIp` spoofing/length cap | Partial |
 | BUG-19 | **Medium** | **Efficiency** | `app/page.tsx`, `app/describe.tsx`, `lib/guard.ts`, `app/api/plan/route.ts`, `lib/checks.ts` | No client `AbortController`/Cancel button; `createQuota` lacks in-flight dedup; missing `x-accel-buffering: no`; $O(n^2)$ `bad.includes` filter | Open |
-| BUG-20 | **Medium** | **Code Quality** | `app/api/plan/route.ts`, `app/api/intake/route.ts`, `README.md`, `lib/trio.ts` | Duplicated route JSON/size/timezone boilerplate; uncaught `RangeError` on invalid `EVENT_TIME_ZONE`; stale `README.md` (access code mention, missing `/api/intake`) | Open |
-| BUG-21 | **Medium** | **Problem Statement Alignment** | `app/plan-view.tsx`, `app/page.tsx` | Static checklist (no interactive checkboxes) & no Copy/Print export for a "ready to use" plan; intermediate Workhorse drafts aren't inspectable to see v1→v2 revisions | Open |
+| BUG-20 | **Medium** | **Code Quality** | `app/api/plan/route.ts`, `app/api/intake/route.ts`, `README.md`, `lib/trio.ts` | Duplicated route JSON/size/timezone boilerplate; uncaught `RangeError` on invalid `EVENT_TIME_ZONE`; stale `README.md` (access code mention, missing `/api/intake`) | Partial |
+| BUG-21 | **Medium** | **Problem Statement Alignment** | `app/plan-view.tsx`, `app/page.tsx` | Static checklist (no interactive checkboxes) & no Copy/Print export for a "ready to use" plan; intermediate Workhorse drafts aren't inspectable to see v1→v2 revisions | Partial |
 
 ---
 
@@ -35,7 +35,7 @@
 ### BUG-15 — Accessibility (WCAG 2.1 AA) gaps across the UI
 - **Severity:** High
 - **Criterion:** Accessibility
-- **Status:** Open
+- **Status:** Fixed
 - **Location:** `app/layout.tsx`, `app/page.tsx:88-152`, `app/describe.tsx:115-156`, `app/plan-view.tsx:8-100`
 - **Problem:**
   1. **Landmarks & Skip Link:** No "Skip to main content" link (`sr-only focus:not-sr-only`) in `layout.tsx` or `page.tsx`; `<header>` is nested inside `<main>` (`page.tsx:88-92`) instead of a top-level sibling landmark; `<form>` and `<section>` blocks lack `aria-labelledby` tying them to their headings; `Describe` (`describe.tsx:116-117`) uses a `<section>` with no heading (`<h2>`), skipping heading structure.
@@ -50,14 +50,14 @@
      - Currency input (`pattern="[A-Za-z]{3}"`) lacks `title` / `aria-describedby` explaining the 3-letter ISO format.
 - **Suggested Fix:**
   Address all 5 items above: add skip link + `<main id="main">` + sibling `<header>`, add `<h2>` + `aria-labelledby` on sections/form, upgrade `text-zinc-500` → `text-zinc-600` (7.0:1 on white), add `focus-visible` rings on all interactive elements, add `<caption>`, `scope="col"`, `<th scope="row">Total</th>`, and `overflow-x-auto` to tables, wrap decorative symbols with `aria-hidden="true"`, use `motion-safe:animate-pulse`, narrow `aria-live` to status updates, and add `aria-busy` + `title`/`aria-describedby` hints.
-- **Fix Note:** _Pending_
+- **Fix Note:** PR #1 (`fix/a11y-tests`): skip link to `<main id="main">`, `<header>` beside `<main>`, `<footer>`, heading order, labelled sections and fields, currency hint, one always-mounted polite status line, `aria-busy`, accessible budget table (caption, `scope` headers, row headers, focusable scroll wrapper), decorative glyphs `aria-hidden`, contrast fixes, `:focus-visible` rings, reduced motion, jsx-a11y recommended rules in ESLint. Follow-up commit: duplicate "Budget split" landmark name removed (scroll wrapper now "Budget table, scrollable"), Dictate button has a stable label with `aria-pressed`, the describe-box live regions are mounted at load and the interim transcript is outside them, `.chip` text is 12px. Not checked with a screen reader or axe.
 
 ---
 
 ### BUG-16 — Missing tests for `runTrio`, `chatJSON`, schemas, and API routes; `lib/trio.ts` fails direct Node import
 - **Severity:** High
 - **Criterion:** Testing
-- **Status:** Open
+- **Status:** Partial
 - **Location:** `lib/trio.ts:2-5`, `lib/llm.ts`, `lib/schemas.ts`, `lib/checks.test.ts`, `app/api/plan/route.ts`, `app/api/intake/route.ts`
 - **Problem:**
   1. `lib/trio.ts` lines 2–5 import `"./llm"`, `"./checks"`, `"./schemas"`, `"./prompts"` without `.ts` extensions, causing `node --test` to fail with `ERR_MODULE_NOT_FOUND` if any test imports `lib/trio.ts` directly.
@@ -69,14 +69,14 @@
      - `runTrio`: happy path (pass on round 0), fix loop (revise round 0 → pass round 1), **DA says `"pass"` while automatic check fails → forced `"revise"`** (spec edge case), `MAX_FIX_ROUNDS = 2` termination, `stoppedEarly === true` when deadline cuts off round 0/1 vs `stoppedEarly === false` on final round 2, fenced JSON prompt-injection framing.
      - `chatJSON`: valid first reply, invalid JSON/schema repaired on 2nd attempt, invalid twice → `AgentError`, HTTP 500 → `AgentError`, `TimeoutError` → `AgentError`, non-JSON body → `AgentError`, expired deadline → `AgentError`, missing key/model → `AgentError`.
      - `EventInput` & `MastermindOut`: trimming >8 steps to 8, rejecting <4 steps, rejecting invalid calendar dates/past dates/notes >500/non-positive budget or guests/bad currency.
-- **Fix Note:** _Pending_
+- **Fix Note:** PR #1 adds tests for the schemas (`lib/schemas.test.ts`), more check cases (`lib/checks.more.test.ts`), the API 400/413/429 paths (`lib/api.test.ts`) and prompt sync (`lib/prompts.test.ts`): 42 tests, up from 16. A `typecheck` script and a CI workflow (lint, typecheck, test, build) were added. Still open: no tests for the `runTrio` loop or `chatJSON` error/repair paths; `lib/trio.ts` imports still lack `.ts` extensions, and there is no coverage report.
 
 ---
 
 ### BUG-17 — `Describe` speech lifecycle/transcript bugs & `<form key={JSON.stringify(draft)}>` wipes user edits
 - **Severity:** High
 - **Criterion:** Code Quality / UX
-- **Status:** Open
+- **Status:** Partial
 - **Location:** `app/describe.tsx:56-113`, `app/page.tsx:45, 96-108`
 - **Problem:**
   1. `app/describe.tsx`:
@@ -90,14 +90,14 @@
 - **Suggested Fix:**
   1. In `app/describe.tsx`, add `useEffect(() => () => recognition.current?.stop(), [])`, wrap `rec.start()` in `try/catch` (resetting `listening` and showing an error note on throw), and in `fill()` compute `const fullText = join(text, interim)` (updating `text`, clearing `interim`, and sending `fullText`).
   2. In `app/page.tsx`, switch the 6 event fields to controlled state (or merge non-null `draft` fields into form state) instead of remounting `<form>` via `key={JSON.stringify(draft)}`.
-- **Fix Note:** _Pending_
+- **Fix Note:** Fixed: `app/describe.tsx` has the unmount cleanup (`recognition.current?.stop()`) and wraps `rec.start()` in `try/catch` with an error note. Partly fixed: `applyDraft` in `app/page.tsx` reads the current form values with `FormData` and keeps typed values for fields the draft did not hear, so a new draft no longer wipes manual edits, but the `<form key={JSON.stringify(draft)}>` is still there, so the form still remounts (loses focus) when a draft arrives. Still open: `fill()` sends only the final `text` to Intake; the pending `interim` phrase is not merged in.
 
 ---
 
 ### BUG-18 — Security gaps: `/api/intake` bypasses Go quota, missing HTTP security headers, body buffering, IP spoofing cap
 - **Severity:** High
 - **Criterion:** Security
-- **Status:** Open
+- **Status:** Partial
 - **Location:** `app/api/intake/route.ts:24-45`, `app/api/plan/route.ts:29-31`, `next.config.ts`, `lib/guard.ts:68-70`
 - **Problem:**
   1. `app/api/intake/route.ts` does not call `quota(...)` when `usesGoEndpoint()` is true. Once the Go monthly budget (`GO_MAX_MONTHLY_PERCENT`) is reached, `/api/plan` blocks requests with 429 while `/api/intake` continues spending the API key.
@@ -109,7 +109,7 @@
   2. Add `async headers()` in `next.config.ts` setting `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), geolocation=(), microphone=(self)`.
   3. Reject `Number(req.headers.get("content-length")) > MAX_BODY_BYTES` before reading the stream, and check `Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES` after reading.
   4. In `clientIp(req)`, check `x-vercel-forwarded-for` / `x-real-ip` before `x-forwarded-for`, and cap the returned string length (e.g. `.slice(0, 64)`).
-- **Fix Note:** _Pending_
+- **Fix Note:** Fixed: `/api/intake` now calls `quota(...)` when `usesGoEndpoint()` is true, and `clientIp` reads Vercel-set headers first (`x-vercel-forwarded-for`, then `x-real-ip`). Still open: no HTTP security headers in `next.config.ts`; both routes still read the whole body with `await req.text()` and compare `raw.length` (UTF-16 code units) instead of bytes.
 
 ---
 
@@ -128,14 +128,14 @@
   2. Cache `inFlight: Promise<GuardResult | null> | null` in `createQuota` so concurrent callers await the same fetch.
   3. Add `"x-accel-buffering": "no"` and `"cache-control": "no-cache, no-transform"` to `/api/plan`'s response headers.
   4. Partition valid vs invalid schedule slots in one pass in `checkSchedule`.
-- **Fix Note:** _Pending_
+- **Fix Note:** Not addressed. The server aborts model calls when the client disconnects (`req.signal`), and closing the tab cancels the remaining calls, but there is no client-side Cancel button or `AbortController`, no in-flight dedup in `createQuota`, and no `x-accel-buffering` header. The `bad.includes` filter in `lib/checks.ts` is unchanged.
 
 ---
 
 ### BUG-20 — Code quality: duplicated route boilerplate, unsafe `EVENT_TIME_ZONE`, stale `README.md`
 - **Severity:** Medium
 - **Criterion:** Code Quality
-- **Status:** Open
+- **Status:** Partial
 - **Location:** `app/api/plan/route.ts:10-36`, `app/api/intake/route.ts:11-36`, `README.md:39, 59-68`
 - **Problem:**
   1. `app/api/plan/route.ts` and `app/api/intake/route.ts` duplicate `MAX_BODY_BYTES`, `TIME_ZONE`, `fail()`, body-size checking, JSON parsing, and `Intl.DateTimeFormat` wrappers.
@@ -144,14 +144,14 @@
 - **Suggested Fix:**
   1. Extract shared HTTP/date helpers (`fail`, `readJsonBody`, `formatInTimeZone` with fallback to `"Asia/Kuala_Lumpur"` on `RangeError`) into a small `lib/http.ts` module used by both routes.
   2. Update `README.md` to remove the stale access-code mention and document `/api/intake`, `app/describe.tsx`, and `lib/util.ts`.
-- **Fix Note:** _Pending_
+- **Fix Note:** Fixed: README.md no longer mentions access codes ("Per-IP limit on requests"), and the file table now lists the project files, including `app/api/intake/route.ts`, `app/describe.tsx` and `lib/util.ts`. Still open: the two routes still duplicate their body/JSON/timezone helpers, and an invalid `EVENT_TIME_ZONE` is not caught.
 
 ---
 
 ### BUG-21 — Problem Statement Alignment: make final plan "ready to use" and intermediate drafts inspectable
 - **Severity:** Medium
 - **Criterion:** Problem Statement Alignment
-- **Status:** Open
+- **Status:** Partial
 - **Location:** `app/plan-view.tsx:11-63`, `app/page.tsx:116-151`
 - **Problem:**
   1. The problem statement specifies *"The goal is a plan that is practical, checked and ready to use."* Currently `PlanView` renders a static bulleted checklist with no checkboxes and no Copy/Export/Print button, so a user cannot check off tasks or take the plan out of the page.
@@ -159,7 +159,7 @@
 - **Suggested Fix:**
   1. In `PlanView`, render checklist items with interactive `<input type="checkbox">` + `<label>` (strikethrough when checked), and add a `"Copy plan"` (Markdown) button + `"Print"` (`window.print()`) button above the final plan (with accessible feedback `"Copied!"` in a `role="status"` region).
   2. In `app/page.tsx:118`, render each `plan` event as a collapsible `<details>` showing summary counts (e.g. `Workhorse: plan version 1 — 6 schedule slots, 5 budget lines, 8 tasks`) that expands to show `<PlanView plan={ev.plan} currency={currency} />` (read-only).
-- **Fix Note:** _Pending_
+- **Fix Note:** Fixed: the checklist is interactive (checkbox per task, in `app/plan-view.tsx`). Still open: no Copy, Print or Download for the plan, and intermediate Workhorse plan versions in the timeline cannot be inspected.
 
 ---
 
@@ -420,3 +420,4 @@
 > _Coder: add a dated entry below after fixing bugs and re-running `npm test`, `npx tsc --noEmit`, and `npm run lint`._
 
 - **2026-12-09 (all 14 fixed):** BUG-01 to BUG-14 fixed as noted above. New file `lib/util.ts`. `npm test`: 12/12 pass (6 new tests). `npx tsc --noEmit`: pass. `npm run lint`: pass. `npm run build`: pass (online; the Google Fonts note below still applies offline). Live check on the dev server: `2026-02-31` rejected with 400; a valid request starts the Mastermind and stops with the missing-key message, since `.env.local` has no `OPENCODE_API_KEY` yet. Not yet tested end to end with a real model: BUG-02 (disconnect), BUG-05 (stalled body) and BUG-11 (deadline) need a live key to exercise. Ready for re-review.
+- **2026-12-09 (PR #1, `fix/a11y-tests`):** Round 2 statuses updated from the code on this branch: BUG-15 Fixed; BUG-16, 17, 18, 20, 21 Partial; BUG-19 Open. `npm test`: 42/42 pass. Lint, typecheck and build pass.

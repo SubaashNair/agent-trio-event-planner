@@ -150,7 +150,7 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
   }
 
   return (
-    <section className="grid gap-3">
+    <div className="grid gap-3">
       <label htmlFor="describe" className="label">Say or type it in your own words</label>
       <textarea
         id="describe"
@@ -160,9 +160,15 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
         maxLength={MAX_CHARS}
         rows={5}
         placeholder="A college fest next Saturday for 200 people, budget five thousand ringgit, outdoors, starting at 10 am"
+        aria-describedby="describe-hint"
         className="field"
       />
-      {listening && <p aria-live="polite" className="flex flex-wrap items-center gap-2 text-sm"><span className="chip bg-alarm animate-pulse">Listening</span> {cutoffOn && <>say &quot;{CUTOFF_WORD}&quot; when you finish and I will plan it. </>}{interim}</p>}
+      {/* Live region is always mounted (empty at load) so screen readers announce the change. The interim
+          transcript is shown next to it, but not inside it, so every word is not read out as it is heard. */}
+      <p aria-live="polite" className={`flex flex-wrap items-center gap-2 text-sm ${listening ? "" : "sr-only"}`}>
+        {listening && <><span className="chip bg-alarm motion-safe:animate-pulse">Listening</span> {cutoffOn && <>say &quot;{CUTOFF_WORD}&quot; when you finish and I will plan it.</>}</>}
+      </p>
+      {listening && interim && <p aria-hidden="true" className="text-sm text-ink/80">{interim}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {canDictate && (
           <button
@@ -172,12 +178,14 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
             aria-pressed={listening}
             className={`btn ${listening ? "bg-alarm" : ""}`}
           >
-            {listening ? "Stop dictating" : "Dictate"}
+            {/* Stable label: the pressed state says whether it is on, so no "Stop dictating, pressed". */}
+            Dictate
           </button>
         )}
         <button
           type="button"
           onClick={() => fill(text, false)}
+          aria-busy={filling}
           disabled={disabled || filling || listening || text.trim().length < MIN_CHARS} // stop first, so the last phrase is in
           className="btn btn-primary"
         >
@@ -185,11 +193,17 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
         </button>
         {!speechSupported && <span className="text-sm">Dictation works in Chrome, Edge and Safari. You can type here instead.</span>}
       </div>
-      {note && (
-        <p role={note.kind === "error" ? "alert" : "status"} className={`border-2 border-ink p-3 text-sm ${note.kind === "error" ? "bg-alarm/25" : "bg-mint/40"}`}>
-          {note.text}
-        </p>
-      )}
-    </section>
+      <p id="describe-hint" className="sr-only">
+        At least {MIN_CHARS} characters. Then choose Fill in the details to copy what you said into the form below.
+      </p>
+      {/* Both regions are always mounted, so each announcement lands in a region that already exists.
+          The empty one is display:none (hidden) and is never announced. */}
+      <p role="status" hidden={!(note && note.kind !== "error")} className="border-2 border-ink bg-mint/40 p-3 text-sm">
+        {note && note.kind !== "error" ? note.text : ""}
+      </p>
+      <p role="alert" hidden={!(note && note.kind === "error")} className="border-2 border-ink bg-alarm/25 p-3 text-sm">
+        {note && note.kind === "error" ? note.text : ""}
+      </p>
+    </div>
   );
 }

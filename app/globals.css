@@ -27,9 +27,34 @@ body {
   font-family: var(--font-sans), Arial, sans-serif;
 }
 
+/* One strong ring for every focusable element: links, buttons, summary, inputs (ink on paper is 15.8:1). */
 :focus-visible {
   outline: 3px solid var(--color-ink);
   outline-offset: 2px;
+}
+
+summary {
+  cursor: pointer;
+}
+
+/* The skip target: focused by script/anchor, so no ring around the whole page. */
+#main:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Screen-reader-only (Tailwind sr-only) until focused, then a clear yellow tab in the top-left corner. */
+.skip-link:focus {
+  position: absolute;
+  left: 0.75rem;
+  top: 0.75rem;
+  z-index: 50;
+  background: var(--color-signal);
+  color: var(--color-ink);
+  border: 2px solid var(--color-ink);
+  box-shadow: 4px 4px 0 var(--color-ink);
+  padding: 0.6rem 1rem;
+  font-weight: 700;
 }
 
 @layer components {
@@ -44,6 +69,11 @@ body {
     background: #fff;
     border: 2px solid var(--color-ink);
     padding: 0.55rem 0.75rem;
+  }
+  /* Browser-default placeholder grey is borderline; this mix is 5.8:1 on white. */
+  .field::placeholder {
+    color: color-mix(in srgb, var(--color-ink) 68%, white);
+    opacity: 1;
   }
   .field:focus-visible {
     outline: 3px solid var(--color-signal);
@@ -81,7 +111,7 @@ body {
   .chip {
     display: inline-block;
     font-family: var(--font-mono), monospace;
-    font-size: 0.68rem;
+    font-size: 0.75rem; /* 12px, the smallest text on the page */
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -104,10 +134,21 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .btn {
     transition: none;
   }
   .animate-pulse {
     animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
