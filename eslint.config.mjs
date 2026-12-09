@@ -16,7 +16,10 @@ const eslintConfig = defineConfig([
     rules: {
       ...jsxA11y.configs.recommended.rules,
       // Scrollable table wrappers are focusable regions so keyboard users can scroll them.
-      "jsx-a11y/no-noninteractive-tabindex": ["error", { tags: [], roles: ["tabpanel", "region"], allowExpressionValues: true }],
+      "jsx-a11y/no-noninteractive-tabindex": [
+        "error",
+        { tags: [], roles: ["tabpanel", "region"], allowExpressionValues: true },
+      ],
     },
   },
   // Override default ignores of eslint-config-next.

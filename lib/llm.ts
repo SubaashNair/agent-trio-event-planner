@@ -1,11 +1,14 @@
 // Minimal OpenAI-compatible client for the OpenCode Go endpoint. Plain fetch, no SDK.
-import type { z } from "zod";
+import { z } from "zod";
 import { positiveInt } from "./util.ts";
 
 type Message = { role: "system" | "user" | "assistant"; content: string };
 
 /** A model call failed in a way the user should see (timeout, bad reply, missing key). */
 export class AgentError extends Error {}
+
+/** Shown to the client when the model settings are missing; the log names the env vars. */
+export const NOT_CONFIGURED = "The server is not configured to run plans right now.";
 
 const MIN_CALL_MS = 1_000;
 // Go's client rules: name the app in the user agent and send a stable session ID per conversation.
@@ -19,6 +22,9 @@ export interface CallContext {
   sessionId: string; // sent as x-opencode-session
 }
 const REPAIR_ECHO_CHARS = 4_000;
+
+/** The part of an OpenAI-style chat completion we read. Anything else counts as an empty reply. */
+const ChatReply = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1) });
 
 function llmConfig(env: Record<string, string | undefined> = process.env) {
   return {
@@ -38,7 +44,10 @@ export function usesGoEndpoint(env: Record<string, string | undefined> = process
 
 async function complete(messages: Message[], { signal, deadline, sessionId }: CallContext): Promise<string> {
   const cfg = llmConfig();
-  if (!cfg.key || !cfg.model) throw new AgentError("Server is missing OPENCODE_API_KEY or OPENCODE_MODEL.");
+  if (!cfg.key || !cfg.model) {
+    console.error("Server is missing OPENCODE_API_KEY or OPENCODE_MODEL."); // details stay in the server log
+    throw new AgentError(NOT_CONFIGURED);
+  }
 
   // Each call gets its own timeout, but never past the run's overall deadline.
   const timeoutMs = Math.min(cfg.timeoutMs, deadline - Date.now());
@@ -63,12 +72,12 @@ async function complete(messages: Message[], { signal, deadline, sessionId }: Ca
       signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     });
     if (!res.ok) throw new AgentError(`Model call failed (HTTP ${res.status}).`);
-    const data = await res.json(); // the timeout also covers a stalled body
-    const content = data?.choices?.[0]?.message?.content;
-    return typeof content === "string" ? content : "";
+    const reply = ChatReply.safeParse(await res.json()); // the timeout also covers a stalled body
+    return reply.success ? reply.data.choices[0].message.content : "";
   } catch (e: unknown) {
     if (e instanceof AgentError) throw e;
-    if (e instanceof Error && e.name === "TimeoutError") throw new AgentError(`Model took longer than ${Math.round(timeoutMs / 1000)}s.`);
+    if (e instanceof Error && e.name === "TimeoutError")
+      throw new AgentError(`Model took longer than ${Math.round(timeoutMs / 1000)}s.`);
     if (e instanceof SyntaxError) throw new AgentError("Model returned a non-JSON HTTP response.");
     throw e; // AbortError from the client leaving, or a network failure
   }
@@ -136,7 +145,10 @@ export async function chatJSON<T extends z.ZodType>(
     [
       ...messages,
       { role: "assistant", content: first.slice(0, REPAIR_ECHO_CHARS) || "(empty response)" },
-      { role: "user", content: `That reply did not match the schema: ${a.error.slice(0, 800)}\nReturn only the corrected JSON.` },
+      {
+        role: "user",
+        content: `That reply did not match the schema: ${a.error.slice(0, 800)}\nReturn only the corrected JSON.`,
+      },
     ],
     ctx,
   );

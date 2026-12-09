@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { EventDraft } from "@/lib/schemas";
+import { noSubscribe } from "./client-only";
+import { CUTOFF, CUTOFF_WORD, MAX_CHARS, MIN_CHARS, REQUIRED, join, missingFields } from "@/lib/dictation";
 
 // The slice of the browser's Web Speech API used here. Chrome and Safari expose it with a webkit prefix.
 interface SpeechResult {
@@ -25,27 +27,23 @@ function recognitionCtor(): RecognitionCtor | undefined {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
 
-const noSubscribe = () => () => {};
 // false during prerender, the real answer after hydration.
-const useCanDictate = () => useSyncExternalStore(noSubscribe, () => Boolean(recognitionCtor()), () => false);
+const useCanDictate = () =>
+  useSyncExternalStore(
+    noSubscribe,
+    () => Boolean(recognitionCtor()),
+    () => false,
+  );
 
-const MAX_CHARS = 1500;
-const REQUIRED = { eventType: "event type", date: "date", budget: "budget", guests: "guests" } as const;
 const SPEECH_ERRORS: Record<string, string> = {
   "not-allowed": "Microphone access is blocked. Allow it in the browser, or type instead.",
   "service-not-allowed": "Microphone access is blocked. Allow it in the browser, or type instead.",
   "audio-capture": "No microphone was found. You can type instead.",
   // "network" means the browser could not reach its own speech service (Brave, Arc, in-app browsers, VPNs),
   // not that the user is offline: this page loaded fine.
-  network: "This browser can't reach its speech service, so dictation won't work here. Type your event instead, or open this page in Chrome, Edge or Safari.",
+  network:
+    "This browser can't reach its speech service, so dictation won't work here. Type your event instead, or open this page in Chrome, Edge or Safari.",
 };
-
-// Saying this word at the end of a phrase stops dictation, fills the details and starts planning.
-const CUTOFF_WORD = "done";
-const CUTOFF = new RegExp(`\\b${CUTOFF_WORD}[.!?,]*\\s*$`, "i");
-const MIN_CHARS = 5;
-
-const join = (a: string, b: string) => `${a} ${b}`.replace(/\s+/g, " ").trim().slice(0, MAX_CHARS);
 
 interface DescribeProps {
   disabled: boolean;
@@ -83,7 +81,10 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
       // Rebuild from the whole session each time, so a re-reported result can never be added twice.
       if (cutoffHit.current) return;
       const results = Array.from(e.results);
-      const said = results.filter((r) => r.isFinal).map((r) => r[0].transcript).join(" ");
+      const said = results
+        .filter((r) => r.isFinal)
+        .map((r) => r[0].transcript)
+        .join(" ");
       if (rec.lang.startsWith("en") && CUTOFF.test(said)) {
         cutoffHit.current = true;
         const heard = join(spokenOnto.current, said.replace(CUTOFF, ""));
@@ -94,12 +95,20 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
         return;
       }
       setText(join(spokenOnto.current, said));
-      setInterim(results.filter((r) => !r.isFinal).map((r) => r[0].transcript).join(" "));
+      setInterim(
+        results
+          .filter((r) => !r.isFinal)
+          .map((r) => r[0].transcript)
+          .join(" "),
+      );
     };
     rec.onerror = (e) => {
       if (e.error === "no-speech" || e.error === "aborted") return;
       if (e.error === "network") setSpeechUnreachable(true);
-      setNote({ kind: "error", text: SPEECH_ERRORS[e.error] ?? "Dictation stopped. You can try again or type instead." });
+      setNote({
+        kind: "error",
+        text: SPEECH_ERRORS[e.error] ?? "Dictation stopped. You can try again or type instead.",
+      });
     };
     rec.onend = () => {
       setListening(false);
@@ -133,7 +142,10 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
         return;
       }
       const draft = onDraft(j.data, autoPlan);
-      const missing = Object.entries(REQUIRED).filter(([k]) => draft[k as keyof typeof REQUIRED] == null).map(([, label]) => label);
+      const missingKeys = missingFields(draft);
+      const missing = missingKeys.map((k) => REQUIRED[k]);
+      // The form remounts with the new draft; once it has, take the user to the first gap. Field ids match the keys.
+      if (missingKeys.length) setTimeout(() => document.getElementById(missingKeys[0])?.focus(), 0);
       setNote({
         kind: "info",
         text: missing.length
@@ -151,7 +163,9 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
 
   return (
     <div className="grid gap-3">
-      <label htmlFor="describe" className="label">Say or type it in your own words</label>
+      <label htmlFor="describe" className="label">
+        Say or type it in your own words
+      </label>
       <textarea
         id="describe"
         value={text}
@@ -166,9 +180,18 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
       {/* Live region is always mounted (empty at load) so screen readers announce the change. The interim
           transcript is shown next to it, but not inside it, so every word is not read out as it is heard. */}
       <p aria-live="polite" className={`flex flex-wrap items-center gap-2 text-sm ${listening ? "" : "sr-only"}`}>
-        {listening && <><span className="chip bg-alarm motion-safe:animate-pulse">Listening</span> {cutoffOn && <>say &quot;{CUTOFF_WORD}&quot; when you finish and I will plan it.</>}</>}
+        {listening && (
+          <>
+            <span className="chip bg-alarm motion-safe:animate-pulse">Listening</span>{" "}
+            {cutoffOn && <>say &quot;{CUTOFF_WORD}&quot; when you finish and I will plan it.</>}
+          </>
+        )}
       </p>
-      {listening && interim && <p aria-hidden="true" className="text-sm text-ink/80">{interim}</p>}
+      {listening && interim && (
+        <p aria-hidden="true" className="text-sm text-ink/80">
+          {interim}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {canDictate && (
           <button
@@ -191,7 +214,9 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
         >
           {filling ? "Reading…" : "Fill in the details"}
         </button>
-        {!speechSupported && <span className="text-sm">Dictation works in Chrome, Edge and Safari. You can type here instead.</span>}
+        {!speechSupported && (
+          <span className="text-sm">Dictation works in Chrome, Edge and Safari. You can type here instead.</span>
+        )}
       </div>
       <p id="describe-hint" className="sr-only">
         At least {MIN_CHARS} characters. Then choose Fill in the details to copy what you said into the form below.
@@ -201,7 +226,11 @@ export function Describe({ disabled, onDraft }: DescribeProps) {
       <p role="status" hidden={!(note && note.kind !== "error")} className="border-2 border-ink bg-mint/40 p-3 text-sm">
         {note && note.kind !== "error" ? note.text : ""}
       </p>
-      <p role="alert" hidden={!(note && note.kind === "error")} className="border-2 border-ink bg-alarm/25 p-3 text-sm">
+      <p
+        role="alert"
+        hidden={!(note && note.kind === "error")}
+        className="whitespace-pre-line border-2 border-ink bg-alarm/25 p-3 text-sm"
+      >
         {note && note.kind === "error" ? note.text : ""}
       </p>
     </div>

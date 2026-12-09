@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { Archivo_Black, DM_Sans, JetBrains_Mono } from "next/font/google";
+import { Archivo_Black, DM_Sans } from "next/font/google";
 import "./globals.css";
 
 const display = Archivo_Black({ variable: "--font-archivo-black", weight: "400", subsets: ["latin"] });
 const sans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
-const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "AI Event Planner",
@@ -13,10 +12,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">
-        {children}
-      </body>
+    <html lang="en" className={`${display.variable} ${sans.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
 }

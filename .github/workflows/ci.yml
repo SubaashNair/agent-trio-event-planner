@@ -18,8 +18,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm run format:check
       - run: npm run typecheck
-      - run: npm test
-      - run: npm run test:coverage
+      - run: npm run test:coverage # runs every test once, with the coverage gate
+      - run: npm audit --audit-level=high --omit=dev
       # No secrets needed: the API keys are read at request time, not at build time.
       - run: npm run build

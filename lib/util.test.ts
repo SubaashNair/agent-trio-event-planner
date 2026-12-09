@@ -25,7 +25,18 @@ test("isRealIsoDate: leap years and month ends", () => {
 });
 
 test("isRealIsoDate: rejects wrong shapes and out-of-range parts", () => {
-  for (const s of ["2026-13-01", "2026-00-10", "2026-01-00", "2026-1-01", "2026-01-1", "26-01-01", "2026/01/01", " 2026-01-01", "2026-01-01T00:00", ""]) {
+  for (const s of [
+    "2026-13-01",
+    "2026-00-10",
+    "2026-01-00",
+    "2026-1-01",
+    "2026-01-1",
+    "26-01-01",
+    "2026/01/01",
+    " 2026-01-01",
+    "2026-01-01T00:00",
+    "",
+  ]) {
     assert.equal(isRealIsoDate(s), false, s);
   }
 });

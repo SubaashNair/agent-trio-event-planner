@@ -2,7 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventInput, EventDraft, MastermindOut, Plan, Review } from "./schemas.ts";
 
-const validInput = { eventType: "College fest", date: "2026-12-20", budget: 5000, currency: "myr", guests: 200, notes: " outdoors " };
+const validInput = {
+  eventType: "College fest",
+  date: "2026-12-20",
+  budget: 5000,
+  currency: "myr",
+  guests: 200,
+  notes: " outdoors ",
+};
 
 test("EventInput: accepts a valid event, trims and uppercases", () => {
   const e = EventInput.parse({ ...validInput, currency: " usd " });
@@ -54,10 +61,24 @@ const step = (id: string, section = "budget") => ({ id, section, task: "Do it", 
 test("MastermindOut: needs 4 steps, keeps at most 8, checks sections", () => {
   const ok = MastermindOut.parse({ summary: "s", assumptions: [], steps: ["1", "2", "3", "4"].map((i) => step(i)) });
   assert.equal(ok.steps.length, 4);
-  assert.equal(MastermindOut.safeParse({ summary: "s", assumptions: [], steps: ["1", "2", "3"].map((i) => step(i)) }).success, false);
-  const many = MastermindOut.parse({ summary: "s", assumptions: ["a"], steps: Array.from({ length: 10 }, (_, i) => step(String(i))) });
+  assert.equal(
+    MastermindOut.safeParse({ summary: "s", assumptions: [], steps: ["1", "2", "3"].map((i) => step(i)) }).success,
+    false,
+  );
+  const many = MastermindOut.parse({
+    summary: "s",
+    assumptions: ["a"],
+    steps: Array.from({ length: 10 }, (_, i) => step(String(i))),
+  });
   assert.equal(many.steps.length, 8);
-  assert.equal(MastermindOut.safeParse({ summary: "s", assumptions: [], steps: [step("1", "venue"), step("2"), step("3"), step("4")] }).success, false);
+  assert.equal(
+    MastermindOut.safeParse({
+      summary: "s",
+      assumptions: [],
+      steps: [step("1", "venue"), step("2"), step("3"), step("4")],
+    }).success,
+    false,
+  );
 });
 
 test("Plan: valid plan, null owners allowed, whole-number amounts only", () => {
@@ -73,7 +94,11 @@ test("Plan: valid plan, null owners allowed, whole-number amounts only", () => {
 });
 
 test("Review: verdict and severity are closed sets", () => {
-  const review = { verdict: "revise", issues: [{ severity: "high", section: "budget", problem: "p", fix: "f" }], risks: ["r"] };
+  const review = {
+    verdict: "revise",
+    issues: [{ severity: "high", section: "budget", problem: "p", fix: "f" }],
+    risks: ["r"],
+  };
   assert.equal(Review.safeParse(review).success, true);
   assert.equal(Review.safeParse({ ...review, verdict: "maybe" }).success, false);
   assert.equal(Review.safeParse({ ...review, issues: [{ ...review.issues[0], severity: "critical" }] }).success, false);

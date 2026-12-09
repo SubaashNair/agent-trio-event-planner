@@ -12,9 +12,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test lib/*.test.ts",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=94 lib/*.test.ts"
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=94 --test-coverage-branches=91 --test-coverage-functions=91 lib/*.test.ts"
   },
   "dependencies": {
     "next": "16.5.1",
@@ -24,11 +26,12 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "prettier": "^3.10.2",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

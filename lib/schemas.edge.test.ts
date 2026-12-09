@@ -50,14 +50,23 @@ test("MastermindOut: rejects an unknown section and fewer than 4 steps", () => {
   const step = (id: string, section = "budget") => ({ id, section, task: "t", owner: "o", doneWhen: "d" });
   const base = { summary: "s", assumptions: [] };
   assert.equal(MastermindOut.safeParse({ ...base, steps: [step("1"), step("2"), step("3")] }).success, false);
-  assert.equal(MastermindOut.safeParse({ ...base, steps: [step("1"), step("2"), step("3"), step("4", "venue")] }).success, false);
-  assert.equal(MastermindOut.parse({ ...base, steps: Array.from({ length: 4 }, (_, i) => step(String(i))) }).steps.length, 4);
+  assert.equal(
+    MastermindOut.safeParse({ ...base, steps: [step("1"), step("2"), step("3"), step("4", "venue")] }).success,
+    false,
+  );
+  assert.equal(
+    MastermindOut.parse({ ...base, steps: Array.from({ length: 4 }, (_, i) => step(String(i))) }).steps.length,
+    4,
+  );
 });
 
 test("Plan: empty sections parse (the checks flag them, not the schema)", () => {
   assert.equal(Plan.safeParse({ schedule: [], budget: [], checklist: [] }).success, true);
   assert.equal(Plan.safeParse({ schedule: [], budget: [] }).success, false, "missing checklist");
-  assert.equal(Plan.safeParse({ schedule: [], budget: [{ category: "Food", amount: "10", note: "" }], checklist: [] }).success, false);
+  assert.equal(
+    Plan.safeParse({ schedule: [], budget: [{ category: "Food", amount: "10", note: "" }], checklist: [] }).success,
+    false,
+  );
 });
 
 test("Review: empty issues and risks are a valid pass", () => {

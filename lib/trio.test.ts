@@ -1,12 +1,9 @@
 // runTrio against a mocked fetch: the three agents' replies are scripted, no network needed.
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import * as nodeModule from "node:module";
+import { registerHooks } from "node:module"; // Node >= 22.15
 
 // trio.ts uses extensionless imports (as Next allows); teach plain node to resolve them, as in api.test.ts.
-type Resolved = { url: string };
-type ResolveHook = (specifier: string, context: unknown, next: (specifier: string, context?: unknown) => Resolved) => Resolved;
-const { registerHooks } = nodeModule as unknown as { registerHooks: (hooks: { resolve: ResolveHook }) => void };
 registerHooks({
   resolve(specifier, context, next) {
     try {
@@ -66,11 +63,21 @@ const plan = {
   checklist: [{ task: "Book venue", dueBy: "2099-11-01", owner: null }],
 };
 const pass = { verdict: "pass", issues: [], risks: ["Rain"] };
-const revise = { verdict: "revise", issues: [{ severity: "medium", section: "schedule", problem: "p", fix: "f" }], risks: [] };
+const revise = {
+  verdict: "revise",
+  issues: [{ severity: "medium", section: "schedule", problem: "p", fix: "f" }],
+  risks: [],
+};
 
 function run(deadlineMs: number) {
   const events: TrioEvent[] = [];
-  const result = runTrio({ input, today, emit: (e) => events.push(e), signal: new AbortController().signal, deadline: Date.now() + deadlineMs });
+  const result = runTrio({
+    input,
+    today,
+    emit: (e) => events.push(e),
+    signal: new AbortController().signal,
+    deadline: Date.now() + deadlineMs,
+  });
   return { events, result };
 }
 
@@ -90,7 +97,10 @@ test("runTrio sends the plan back once, then passes", async () => {
   const r = await result;
   assert.equal(r.review.verdict, "pass");
   assert.equal(callCount, 5);
-  assert.deepEqual(events.filter((e) => e.type === "plan").map((e) => (e as { round: number }).round), [0, 1]);
+  assert.deepEqual(
+    events.filter((e) => e.type === "plan").map((e) => (e as { round: number }).round),
+    [0, 1],
+  );
 });
 
 test("runTrio stops early when too little time is left for a fix round", async () => {
@@ -100,4 +110,18 @@ test("runTrio stops early when too little time is left for a fix round", async (
   assert.equal(r.review.verdict, "revise");
   assert.equal(r.stoppedEarly, true);
   assert.equal(callCount, 3);
+});
+
+test("runTrio stops at the fix-round limit with the plan still at 'revise'", async () => {
+  mockFetch([steps, plan, revise, plan, revise, plan, revise]);
+  const { events, result } = run(10 * 60_000);
+  const r = await result;
+  assert.equal(r.review.verdict, "revise");
+  assert.equal(r.stoppedEarly, false, "the round limit, not time, ended the run");
+  assert.equal(callCount, 7); // Mastermind + 3 x (Workhorse + Devil's Advocate)
+  assert.deepEqual(
+    events.filter((e) => e.type === "review").map((e) => (e as { round: number }).round),
+    [0, 1, 2],
+  );
+  assert.equal(events.at(-1)?.type, "done");
 });

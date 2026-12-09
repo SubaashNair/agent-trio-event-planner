@@ -6,6 +6,10 @@
 
 Built for **PromptWars x Syntax Squad** (Hack2skill, 9 December 2026).
 
+## Problem statement
+
+**Build an AI event manager.** Planning an event (a college fest, a wedding, a team offsite) means turning a vague idea into a dated schedule, a budget that actually adds up, and a checklist of who does what by when, then catching the mistakes before they cost money: overspending, clashing time slots, forgotten vendors, deadlines after the event. Organisers usually juggle this across chats and spreadsheets. Agent Trio does it in one pass: describe the event in a sentence or out loud, and three agents plan it, build it and attack it until it holds up. The result can be ticked off, printed, copied as Markdown or added to a calendar, and stays saved in the browser.
+
 Describe your event in plain words, typed or dictated ("a college fest next Saturday for 200 people, budget five thousand ringgit"), and an Intake step fills in the type, date, budget and guest count for you to check. While dictating, say "done" to finish: the app fills the details and starts planning by itself. You can also type the details directly. Three AI agents work as a team to produce a **schedule**, a **budget split** and a **checklist**, and the finished plan is shown first, with the agents' back-and-forth one click away under "How the agents worked".
 
 | Agent | Role |
@@ -13,6 +17,21 @@ Describe your event in plain words, typed or dictated ("a college fest next Satu
 | **Mastermind** | Breaks the event into 4 to 8 steps, ties each to a section, assigns an owner and a "done when" test. Writes down assumptions instead of asking. |
 | **Workhorse** | Completes every step and returns the full plan. On a retry, fixes only the listed issues. |
 | **Devil's Advocate** | Hunts for overspending, clashing times, forgotten tasks and unrealistic deadlines, and sends the plan back with concrete fixes. |
+
+## Problem statement alignment
+
+The brief is an AI event manager. Each core event-manager need maps to a feature and the code behind it:
+
+| Event-manager need | Feature | Where |
+|---|---|---|
+| Voice intake | Describe the event out loud or in a sentence; the Intake agent fills the form for you to check | `app/describe.tsx`, `app/api/intake/route.ts`, `INTAKE_PROMPT` in `lib/prompts.ts` |
+| Planning | Mastermind breaks the event into 4 to 8 owned steps with assumptions | `MASTERMIND_PROMPT`, `lib/trio.ts` |
+| Budgeting | Budget lines that sum to the total, a 5 to 10% contingency, cost per guest, food share; arithmetic is fixed in code | `lib/checks.ts` (`runChecks`, `fixBudgetSum`), `app/plan-view.tsx` |
+| Scheduling | Event-day timeline with valid, non-overlapping time slots | `lib/checks.ts`, `app/plan-view.tsx` |
+| Checklist and vendors | Tasks with owners and due dates between today and the event day; tickable in the UI | `WORKHORSE_PROMPT`, `lib/checks.ts`, `app/plan-view.tsx` |
+| Risk review | Devil's Advocate reviews each draft, sends it back with issues and lists remaining risks | `DEVILS_ADVOCATE_PROMPT`, `lib/trio.ts`, `app/page.tsx` |
+| Keep and share the plan | Last plan and checklist ticks saved in the browser (with "Clear saved plan"); Print view; schedule as a calendar file (.ics); copy as Markdown | `lib/saved.ts`, `lib/ics.ts`, `app/plan-actions.tsx`, `app/plan-view.tsx`, `app/globals.css` (`@media print`) |
+| Live progress | Streamed agent timeline so the planner sees who is working, with a Stop button | `app/agents.tsx`, `app/timeline.tsx`, `app/use-plan-run.ts`, `lib/stream.ts`, `app/api/plan/route.ts` |
 
 ## How it works
 
@@ -70,7 +89,7 @@ Checklist (4 of 14): book venue, capacity 40+, by 2026-12-16 (Logistics lead); s
 | Daily run cap, spent only by valid requests | `MAX_RUNS_PER_DAY` |
 | Per-call timeout, capped by a 270s run deadline; Vercel `maxDuration` 300s | `LLM_TIMEOUT_MS` |
 | Closing the tab cancels the remaining model calls | |
-| Input caps: body 4 KB, notes 500 chars, real dates only | |
+| Input caps: body 8 KB, notes 500 chars, real dates only | |
 | Refuses runs when the OpenCode Go usage meters are rate-limited or past a monthly percent | `GO_MAX_MONTHLY_PERCENT` |
 
 The API key stays on the server. Model calls go to the OpenCode Go endpoint with the app's own user agent (`ai-event-planner/1.0`) and one `x-opencode-session` ID per planning run, as OpenCode's client rules ask.
@@ -84,26 +103,12 @@ The API key stays on the server. Model calls go to the OpenCode Go endpoint with
 - The OpenCode Go usage check is cached rather than fetched on every request.
 - Review rounds that can't finish before the run deadline are skipped instead of started.
 
-## Problem statement alignment
-
-The brief is an AI event manager. Each core event-manager need maps to a feature and the code behind it:
-
-| Event-manager need | Feature | Where |
-|---|---|---|
-| Voice intake | Describe the event out loud or in a sentence; the Intake agent fills the form for you to check | `app/describe.tsx`, `app/api/intake/route.ts`, `INTAKE_PROMPT` in `lib/prompts.ts` |
-| Planning | Mastermind breaks the event into 4 to 8 owned steps with assumptions | `MASTERMIND_PROMPT`, `lib/trio.ts` |
-| Budgeting | Budget lines that sum to the total, a 5 to 10% contingency, cost per guest, food share; arithmetic is fixed in code | `lib/checks.ts` (`runChecks`, `fixBudgetSum`), `app/plan-view.tsx` |
-| Scheduling | Event-day timeline with valid, non-overlapping time slots | `lib/checks.ts`, `app/plan-view.tsx` |
-| Checklist and vendors | Tasks with owners and due dates between today and the event day; tickable in the UI | `WORKHORSE_PROMPT`, `lib/checks.ts`, `app/plan-view.tsx` |
-| Risk review | Devil's Advocate reviews each draft, sends it back with issues and lists remaining risks | `DEVILS_ADVOCATE_PROMPT`, `lib/trio.ts`, `app/page.tsx` |
-| Live progress | Streamed agent timeline so the planner sees who is working | `app/agents.tsx`, `app/page.tsx`, `app/api/plan/route.ts` |
-
 ## Security
 
 See also [SECURITY.md](SECURITY.md).
 
 - **Input validation:** every request body is parsed with zod schemas (`lib/schemas.ts`): length caps, positive integer amounts, 3-letter currency, real calendar dates; past event dates are refused. Model output is validated with zod too before it is used.
-- **Body size limit:** request bodies over 4 KB are refused with 413 before parsing.
+- **Body size limit:** request bodies over 8 KB are refused with 413 before parsing.
 - **Abuse limits:** per-IP hourly rate limit, a daily run cap spent only by valid requests, a demo cut-off date and a usage-meter check (`lib/guard.ts`). The client IP is taken only from headers Vercel sets, so a client cannot spoof it.
 - **Keys stay server-side:** the model API key is read only in server code (`lib/llm.ts`, API routes); it is never sent to the browser and has no `NEXT_PUBLIC_` prefix.
 - **No secrets in the repo:** `.env*` files are git- and Vercel-ignored; a test checks that `.env.example` holds no real key. CI needs no secrets.
@@ -115,9 +120,9 @@ Built to WCAG 2.1 AA and checked with the jsx-a11y recommended lint rules.
 
 - **Language and landmarks:** `<html lang="en">`, a top-level `<header>`, `<main id="main">` and a `<footer>`; a "Skip to main content" link is the first focusable element.
 - **Headings:** one `h1`, an `h2` for each step of the page, `h3` inside; sections are labelled by their heading (`aria-labelledby`). Landmark names are unique.
-- **Forms:** every input and textarea has a `<label>`; the currency field has a hint ("3-letter ISO code") through `aria-describedby`; every button has an explicit `type`.
+- **Forms:** every input and textarea has a `<label>`; a visible note says all fields are required unless marked optional, required labels carry an `aria-hidden` `*` and the inputs keep the native `required` attribute; after "Fill in the details", focus moves to the first field still missing; the currency field has a hint ("3-letter ISO code") through `aria-describedby`; every button has an explicit `type`.
 - **Dictate button:** one stable label ("Dictate") with `aria-pressed` showing whether dictation is on.
-- **Status messages:** one always-mounted polite `role="status"` line announces which agent is working and when the plan is ready, so the growing agent timeline is not read out. The describe box has its own always-mounted status and alert regions; errors use `role="alert"`. `aria-busy` marks the results and the working buttons while a run is going.
+- **Status messages:** one always-mounted polite `role="status"` line announces which agent is working and when the plan is ready, so the growing agent timeline is not read out. The describe box has its own always-mounted status and alert regions; errors use `role="alert"` and keep multi-line server messages on separate lines. A Stop button cancels a run (the request is aborted) and "Stopped" is announced politely. `aria-busy` marks the results and the working buttons while a run is going.
 - **Tables:** the budget table has a caption, `scope="col"` headers and row headers; its scroll wrapper is keyboard-focusable with its own name.
 - **Keyboard:** visible `:focus-visible` outlines on links, buttons, fields and the disclosure summary; no positive `tabindex`.
 - **Contrast:** text and background colours were checked for a 4.5:1 ratio; faded text and placeholder text were darkened.
@@ -129,7 +134,7 @@ Built to WCAG 2.1 AA and checked with the jsx-a11y recommended lint rules.
 Run the tests (Node's built-in test runner, no extra dependencies):
 
 ```bash
-npm test          # 90 tests
+npm test          # 132 tests
 npm run test:coverage # same tests with Node's built-in coverage report
 npm run typecheck # next typegen && tsc --noEmit
 npm run lint      # ESLint with jsx-a11y recommended rules
@@ -142,6 +147,7 @@ What is covered (all in `lib/*.test.ts`):
 - **Guardrails:** sliding hourly rate limit per IP, daily cap with UTC-midnight reset, demo window (including a misconfigured `ACCESS_UNTIL` failing closed), usage cap, client IP from Vercel headers only.
 - **API routes:** the 400 and 413 responses of `/api/plan` and `/api/intake`, with the guard settings pinned so local env files cannot change the result.
 - **Model client:** JSON extraction.
+- **Browser helpers:** NDJSON stream reading (lines split across chunks, missing trailing newline, premature end), dictation text joining and the "done" cutoff, draft merging, the saved-plan store (SSR, corrupt JSON, throwing storage) and the `.ics` export (CRLF, escaping, line folding, floating times, past-midnight slots).
 - **Prompt sync:** README.md and PROMPTS.md show the prompts exactly as written in `lib/prompts.ts`.
 
 The agent loop (`lib/trio.ts`), the model client (`lib/llm.ts`) and the API happy paths are tested with `fetch` mocked, so no key or network is needed. `npm run test:coverage` fails below 94% line coverage.
@@ -283,25 +289,39 @@ Next.js 16 (App Router) · TypeScript · Tailwind · Zod · OpenCode Go (`glm-5.
 
 | File | What it does |
 |---|---|
-| `app/page.tsx` | Details form and live agent timeline (streamed NDJSON) |
+| `app/page.tsx` | Page layout: hero, describe box, details form, results and timeline |
 | `app/describe.tsx` | Describe-or-dictate box (browser Web Speech API, no extra service or key) |
+| `app/event-form.tsx` | The details form, with required markers and the Plan / Stop buttons |
+| `app/use-plan-run.ts` | `usePlanRun` hook: POSTs to `/api/plan`, reads the stream, Stop via `AbortController`, saved plan |
+| `app/timeline.tsx` | "How the agents worked" timeline |
+| `app/plan-view.tsx` | Renders the plan: stats, budget table, schedule, checklist, steps and reviews |
+| `app/plan-actions.tsx` | Print, calendar (.ics) download and "Clear saved plan" |
+| `app/agents.tsx` | Agent cards and agent chips |
+| `app/client-only.ts` | Shared no-op subscribe for `useSyncExternalStore` browser reads |
+| `app/layout.tsx` | Page shell: `lang`, fonts, metadata |
+| `app/globals.css` | Design tokens, focus rings, reduced-motion, forced-colors and print rules |
 | `app/api/intake/route.ts` | Guardrails, then one model call that turns the description into the details |
 | `app/api/plan/route.ts` | Guardrails, input validation, streams the run |
 | `lib/trio.ts` | The Mastermind → Workhorse ⇄ Devil's Advocate loop |
 | `lib/checks.ts` | Automatic checks and the budget auto-fix |
 | `lib/llm.ts` | Model client, JSON extraction, one repair retry |
 | `lib/guard.ts` | Time window, rate limits, usage cap |
-| `app/layout.tsx` | Page shell: `lang`, fonts, metadata |
-| `app/agents.tsx` | Agent cards and agent chips |
-| `app/plan-view.tsx` | Renders the plan: budget table, schedule, checklist, steps and reviews |
-| `app/globals.css` | Design tokens, focus rings, reduced-motion and contrast rules |
+| `lib/http.ts` | Shared API-route helpers: time zone and "today", one quota cache, JSON errors, size-capped body reading |
+| `lib/origin.ts` | Same-origin check for API requests |
 | `lib/schemas.ts` | Zod schemas for the event input and every agent's JSON output |
 | `lib/prompts.ts` | The four agent prompts |
+| `lib/markdown.ts` | Plan to Markdown for "Copy plan as Markdown" |
+| `lib/stream.ts` | Client-side NDJSON reader for the plan stream |
+| `lib/dictation.ts` | Dictation helpers: text joining, the "done" cutoff, required fields |
+| `lib/draft.ts` | Merges an Intake draft into the typed fields; draft to plan request |
+| `lib/saved.ts` | Saved plan and checklist ticks in `localStorage` (SSR- and corruption-safe) |
+| `lib/ics.ts` | Schedule to iCalendar (RFC 5545) |
 | `lib/util.ts` | Small shared helpers (positive integers, real ISO dates) |
 | `lib/checks.test.ts`, `lib/checks.more.test.ts` | Tests for the checks, budget auto-fix, guardrails and helpers |
 | `lib/schemas.test.ts` | Tests for the zod schemas |
 | `lib/api.test.ts` | Tests for the API routes' 400/413 paths |
 | `lib/prompts.test.ts` | Checks that README.md shows the prompts verbatim |
+| `lib/*.test.ts` (others) | Tests for each module above: `api.success`, `checks.edge`, `schemas.edge`, `guard`, `llm`, `trio`, `markdown`, `origin`, `util`, `stream`, `dictation`, `draft`, `saved`, `ics` |
 | `eslint.config.mjs` | ESLint config, including the jsx-a11y recommended rules |
 | `next.config.ts`, `tsconfig.json` | Next.js and TypeScript configuration |
 | `.github/workflows/ci.yml` | CI: lint, typecheck, tests and build |

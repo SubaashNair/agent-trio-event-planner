@@ -17,7 +17,10 @@ const base: Plan = {
     { category: "Venue", amount: 420, note: "" },
     { category: "Contingency", amount: 80, note: "" },
   ],
-  checklist: [{ task: "Book venue", dueBy: today }, { task: "Confirm", dueBy: input.date }],
+  checklist: [
+    { task: "Book venue", dueBy: today },
+    { task: "Confirm", dueBy: input.date },
+  ],
 };
 const budgetWith = (venue: number, contingency: number, category = "Contingency"): Plan => ({
   ...base,
@@ -39,7 +42,14 @@ test("budget sum: off by 1 is tolerated, off by 2 is not", () => {
 });
 
 test("a negative budget line fails", () => {
-  const plan: Plan = { ...base, budget: [...base.budget, { category: "Refund", amount: -10, note: "" }, { category: "Decor", amount: 10, note: "" }] };
+  const plan: Plan = {
+    ...base,
+    budget: [
+      ...base.budget,
+      { category: "Refund", amount: -10, note: "" },
+      { category: "Decor", amount: 10, note: "" },
+    ],
+  };
   assert.ok(problems(plan).some((p) => p.includes("negative")));
 });
 
@@ -53,7 +63,13 @@ test("contingency must be 5 to 10% inclusive, matched case-insensitively", () =>
 
 test("schedule: end before start, zero-length and malformed times fail", () => {
   const slot = (start: string, end: string): Plan => ({ ...base, schedule: [{ start, end, activity: "X" }] });
-  for (const [s, e] of [["11:00", "10:00"], ["10:00", "10:00"], ["9:00", "10:00"], ["23:00", "24:00"], ["10:60", "11:00"]]) {
+  for (const [s, e] of [
+    ["11:00", "10:00"],
+    ["10:00", "10:00"],
+    ["9:00", "10:00"],
+    ["23:00", "24:00"],
+    ["10:60", "11:00"],
+  ]) {
     const ps = problems(slot(s, e));
     assert.equal(ps.length, 1, `${s}-${e}`);
     assert.match(ps[0], /valid HH:MM/);
@@ -68,28 +84,51 @@ test("checklist: the day after the event fails", () => {
 test("warnings: whole per-guest cost, missing food, food in range", () => {
   const c = runChecks(base, input, today);
   assert.deepEqual(c.warnings, ["Total budget per guest: MYR 50."]);
-  const noFood: Plan = { ...base, budget: [{ category: "Venue", amount: 920, note: "" }, { category: "Contingency", amount: 80, note: "" }] };
+  const noFood: Plan = {
+    ...base,
+    budget: [
+      { category: "Venue", amount: 920, note: "" },
+      { category: "Contingency", amount: 80, note: "" },
+    ],
+  };
   const w = runChecks(noFood, input, today);
   assert.equal(w.ok, true);
   assert.ok(w.warnings.includes("No food or catering line in the budget."));
-  assert.ok(runChecks(base, { ...input, currency: "USD" }, today).warnings[0].startsWith("Total budget per guest: USD"));
+  assert.ok(
+    runChecks(base, { ...input, currency: "USD" }, today).warnings[0].startsWith("Total budget per guest: USD"),
+  );
 });
 
 test("fixBudgetSum without a Contingency line", () => {
-  const plan: Plan = { ...base, budget: [{ category: "Food", amount: 500, note: "" }, { category: "Venue", amount: 420, note: "" }] };
+  const plan: Plan = {
+    ...base,
+    budget: [
+      { category: "Food", amount: 500, note: "" },
+      { category: "Venue", amount: 420, note: "" },
+    ],
+  };
   const fixed = fixBudgetSum(plan, 1000);
   assert.deepEqual(fixed.budget.at(-1), { category: "Contingency", amount: 80, note: "Added to balance the total." });
   assert.equal(plan.budget.length, 2); // not mutated
   assert.equal(runChecks(fixed, input, today).ok, true);
 
-  const over: Plan = { ...base, budget: [{ category: "Food", amount: 700, note: "" }, { category: "Venue", amount: 420, note: "" }] };
+  const over: Plan = {
+    ...base,
+    budget: [
+      { category: "Food", amount: 700, note: "" },
+      { category: "Venue", amount: 420, note: "" },
+    ],
+  };
   assert.equal(fixBudgetSum(over, 1000), over); // can't fix by adding a line
   assert.equal(fixBudgetSum(base, 1000), base); // already balanced
 });
 
 test("fixBudgetSum: overspend is taken from Contingency down to 5%, then the largest line", () => {
   const fixed = fixBudgetSum(budgetWith(520, 80), 1000); // sum 1100
-  assert.equal(fixed.budget.reduce((a, l) => a + l.amount, 0), 1000);
+  assert.equal(
+    fixed.budget.reduce((a, l) => a + l.amount, 0),
+    1000,
+  );
   assert.equal(fixed.budget[2].amount, 50);
   assert.equal(fixed.budget[1].amount, 450); // Venue (520) is the largest other line
 });
