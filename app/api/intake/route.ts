@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EventDraft } from "@/lib/schemas";
+import { isSameOrigin, CROSS_SITE_ERROR } from "@/lib/origin";
 import { createGuard, createQuota, configFromEnv, clientIp } from "@/lib/guard";
 import { chatJSON, AgentError, usesGoEndpoint } from "@/lib/llm";
 import { positiveInt } from "@/lib/util";
@@ -25,6 +26,7 @@ const inZone = (options: Intl.DateTimeFormatOptions, locale: string) =>
   new Intl.DateTimeFormat(locale, { timeZone: TIME_ZONE, ...options }).format(new Date());
 
 export async function POST(req: Request) {
+  if (!isSameOrigin(req)) return fail(403, CROSS_SITE_ERROR); // before the guard, so it costs no rate-limit slot
   const cfg = configFromEnv();
   const g = guard.check(clientIp(req), new Date(), cfg);
   if (!g.ok) return fail(g.status, g.error, g.retryAfter);

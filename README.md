@@ -30,6 +30,37 @@ The key design choice: **code owns the facts, the models own judgement.**
 - **Infeasible plans are reported, not faked**: a budget too small for the guest count shows up as a risk and a warning, not as an endless fix loop.
 - **Event details are data**: they are sent as fenced JSON and every prompt says to ignore instructions inside them.
 
+## Sample run
+
+Input (one real run, abbreviated; full stream is newline-delimited JSON events ending in `done`):
+
+```json
+{ "eventType": "Birthday party", "date": "2026-12-30", "budget": 5000, "currency": "MYR", "guests": 40 }
+```
+
+Output, from the final `done` event (review verdict: **pass**, warning "Total budget per guest: MYR 125."):
+
+| Budget line | MYR | Note |
+| --- | ---: | --- |
+| Venue | 900 | Function room rental, 13:30–21:00 incl. setup and cleanup |
+| Food & drinks | 2,500 | Buffet dinner and drinks, about MYR 62 per guest |
+| Cake | 350 | Custom cake for 40, delivered before 14:30 |
+| Decor | 550 | Balloons, banners, backdrop, flowers, table decor |
+| Supplies & games | 200 | Tableware, game prizes, consumables |
+| AV/sound | 150 | Portable speaker and microphone hire |
+| Contingency | 350 | 7% reserve for overruns |
+| **Total** | **5,000** | |
+
+| Time | Activity | Owner |
+| --- | --- | --- |
+| 13:30–14:45 | Setup: tables, chairs, decor, food staging | Logistics lead |
+| 15:00–15:30 | Guest arrival and welcome drinks | Greeter |
+| 16:45–18:00 | Buffet dinner and drinks | Food service lead |
+| 18:15–18:45 | Cake-cutting, birthday song and photos | Host |
+| 20:30–21:00 | Cleanup and teardown | Teardown crew |
+
+Checklist (4 of 14): book venue, capacity 40+, by 2026-12-16 (Logistics lead); send invitations with RSVP deadline by 2026-12-12 (Host); confirm final headcount by 2026-12-22 (Host); collect dietary needs for the caterer by 2026-12-22 (Host).
+
 ## Guardrails (public demo, paid API)
 
 | Guardrail | Setting |
@@ -98,7 +129,7 @@ Built to WCAG 2.1 AA and checked with the jsx-a11y recommended lint rules.
 Run the tests (Node's built-in test runner, no extra dependencies):
 
 ```bash
-npm test          # 84 tests
+npm test          # 90 tests
 npm run test:coverage # same tests with Node's built-in coverage report
 npm run typecheck # next typegen && tsc --noEmit
 npm run lint      # ESLint with jsx-a11y recommended rules

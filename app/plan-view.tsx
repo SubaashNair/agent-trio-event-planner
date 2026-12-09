@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Plan, Review, MastermindOut } from "@/lib/schemas";
 import type { TrioResult } from "@/lib/trio";
+import { planToMarkdown } from "@/lib/markdown";
 
 // Budget segments cycle through the palette; the agent colours come first so the page stays one family.
 const SEGMENT = ["bg-signal", "bg-mint", "bg-lilac", "bg-peach", "bg-sky", "bg-alarm/60"];
@@ -47,11 +48,34 @@ interface PlanViewProps {
 export function PlanView({ plan, currency }: PlanViewProps) {
   return (
     <div className="grid gap-6">
+      <CopyPlan plan={plan} currency={currency} />
       <BudgetView plan={plan} currency={currency} />
       <div className="grid items-start gap-6 lg:grid-cols-[1.1fr_1fr]">
         <ScheduleView plan={plan} />
         <ChecklistView plan={plan} />
       </div>
+    </div>
+  );
+}
+
+/** Copies the plan as Markdown; the live region announces the result to screen readers. */
+function CopyPlan({ plan, currency }: PlanViewProps) {
+  const [status, setStatus] = useState("");
+  const copy = async () => {
+    setStatus(""); // so a second copy is announced again
+    try {
+      await navigator.clipboard.writeText(planToMarkdown(plan, currency));
+      setStatus("Copied");
+    } catch {
+      setStatus("Could not copy. Your browser blocked clipboard access.");
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" onClick={copy} className="btn">
+        Copy plan as Markdown
+      </button>
+      <span role="status" aria-live="polite" className="text-sm">{status}</span>
     </div>
   );
 }
