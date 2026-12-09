@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { EventInput } from "@/lib/schemas";
 import { isSameOrigin, CROSS_SITE_ERROR } from "@/lib/origin";
-import { createGuard, createQuota, configFromEnv, clientIp } from "@/lib/guard";
+import { createGuard, configFromEnv, clientIp } from "@/lib/guard";
+import { fail, readJsonBody, todayIn, quota, TIME_ZONE, MAX_MONTHLY_PERCENT } from "@/lib/http";
 import { runTrio, type TrioEvent } from "@/lib/trio";
 import { AgentError, usesGoEndpoint } from "@/lib/llm";
 
@@ -9,19 +10,8 @@ import { AgentError, usesGoEndpoint } from "@/lib/llm";
 export const maxDuration = 300;
 const RUN_BUDGET_MS = 270_000; // leave headroom under maxDuration
 const MAX_BODY_BYTES = 4_096;
-const TIME_ZONE = process.env.EVENT_TIME_ZONE ?? "Asia/Kuala_Lumpur";
-
-// Refuse runs once the Go monthly meter reaches this percent. 100 = only stop when Go itself is out.
-const monthlyCap = Number(process.env.GO_MAX_MONTHLY_PERCENT);
-const MAX_MONTHLY_PERCENT = monthlyCap > 0 && monthlyCap <= 100 ? monthlyCap : 100; // empty or junk means no extra cap
 
 const guard = createGuard();
-const quota = createQuota();
-
-const fail = (status: number, error: string, retryAfter?: number) =>
-  Response.json({ success: false, data: null, error }, { status, headers: retryAfter ? { "retry-after": String(retryAfter) } : undefined });
-
-const todayIn = (tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
 
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return fail(403, CROSS_SITE_ERROR); // before the guard, so it costs no rate-limit slot
@@ -29,15 +19,9 @@ export async function POST(req: Request) {
   const g = guard.check(clientIp(req), new Date(), cfg);
   if (!g.ok) return fail(g.status, g.error, g.retryAfter);
 
-  const raw = await req.text();
-  if (raw.length > MAX_BODY_BYTES) return fail(413, "Request too large.");
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    return fail(400, "Body must be JSON.");
-  }
-  const parsed = EventInput.safeParse(body);
+  const read = await readJsonBody(req, MAX_BODY_BYTES);
+  if (!read.ok) return read.response;
+  const parsed = EventInput.safeParse(read.json);
   if (!parsed.success) return fail(400, z.prettifyError(parsed.error));
 
   const today = todayIn(TIME_ZONE);

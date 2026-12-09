@@ -1,5 +1,5 @@
 // Minimal OpenAI-compatible client for the OpenCode Go endpoint. Plain fetch, no SDK.
-import type { z } from "zod";
+import { z } from "zod";
 import { positiveInt } from "./util.ts";
 
 type Message = { role: "system" | "user" | "assistant"; content: string };
@@ -19,6 +19,9 @@ export interface CallContext {
   sessionId: string; // sent as x-opencode-session
 }
 const REPAIR_ECHO_CHARS = 4_000;
+
+/** The part of an OpenAI-style chat completion we read. Anything else counts as an empty reply. */
+const ChatReply = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1) });
 
 function llmConfig(env: Record<string, string | undefined> = process.env) {
   return {
@@ -63,9 +66,8 @@ async function complete(messages: Message[], { signal, deadline, sessionId }: Ca
       signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     });
     if (!res.ok) throw new AgentError(`Model call failed (HTTP ${res.status}).`);
-    const data = await res.json(); // the timeout also covers a stalled body
-    const content = data?.choices?.[0]?.message?.content;
-    return typeof content === "string" ? content : "";
+    const reply = ChatReply.safeParse(await res.json()); // the timeout also covers a stalled body
+    return reply.success ? reply.data.choices[0].message.content : "";
   } catch (e: unknown) {
     if (e instanceof AgentError) throw e;
     if (e instanceof Error && e.name === "TimeoutError") throw new AgentError(`Model took longer than ${Math.round(timeoutMs / 1000)}s.`);
