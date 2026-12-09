@@ -11,7 +11,7 @@ test("guard.check: each IP has its own hourly allowance", () => {
   const now = at("2026-12-09T10:00:00Z");
   assert.equal(g.check("1.1.1.1", now, cfg).ok, true);
   assert.equal(g.check("1.1.1.1", now, cfg).ok, true);
-  assert.deepEqual(g.check("1.1.1.1", now, cfg), { ok: false, status: 429, error: "Too many requests. Try again later." });
+  assert.deepEqual(g.check("1.1.1.1", now, cfg), { ok: false, status: 429, error: "Too many requests. Try again later.", retryAfter: 3600 });
   assert.equal(g.check("2.2.2.2", now, cfg).ok, true, "another IP is not affected");
 });
 
@@ -55,7 +55,7 @@ test("guard.takeRun: daily cap, reset at UTC midnight, independent of check()", 
   const g = createGuard();
   const day1 = at("2026-12-09T23:59:00Z");
   for (let i = 0; i < 3; i++) assert.equal(g.takeRun(day1, cfg).ok, true);
-  assert.deepEqual(g.takeRun(day1, cfg), { ok: false, status: 429, error: "Daily limit reached. Try again tomorrow." });
+  assert.deepEqual(g.takeRun(day1, cfg), { ok: false, status: 429, error: "Daily limit reached. Try again tomorrow.", retryAfter: 60 });
   assert.equal(g.check("ip", day1, cfg).ok, true, "per-IP check does not look at the daily cap");
   assert.equal(g.takeRun(at("2026-12-10T00:00:00Z"), cfg).ok, true, "new UTC day starts at zero");
 });
@@ -105,4 +105,16 @@ test("quotaVerdict: all meters fine passes; just under the cap passes", () => {
   assert.deepEqual(quotaVerdict(usage, 80), { ok: true });
   const limited = quotaVerdict({ ...usage, weekly: { status: "rate-limited", percent: 100 } }, 80);
   assert.equal(limited.ok, false);
+});
+
+test("guard: 429s carry Retry-After seconds (hourly window, then UTC midnight)", () => {
+  const g = createGuard();
+  const cfg: GuardConfig = { perIpPerHour: 1, maxRunsPerDay: 1 };
+  const t0 = new Date("2026-05-01T22:00:00Z");
+  assert.equal(g.check("1.1.1.1", t0, cfg).ok, true);
+  const hourly = g.check("1.1.1.1", new Date(t0.getTime() + 10 * 60_000), cfg);
+  assert.ok(!hourly.ok && hourly.status === 429 && hourly.retryAfter === 50 * 60);
+  assert.equal(g.takeRun(t0, cfg).ok, true);
+  const daily = g.takeRun(t0, cfg);
+  assert.ok(!daily.ok && daily.status === 429 && daily.retryAfter === 2 * 3600);
 });

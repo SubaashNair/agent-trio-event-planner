@@ -20,5 +20,6 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:coverage
       # No secrets needed: the API keys are read at request time, not at build time.
       - run: npm run build

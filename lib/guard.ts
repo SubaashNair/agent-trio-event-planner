@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { positiveInt } from "./util.ts";
 
-export type GuardResult = { ok: true } | { ok: false; status: number; error: string };
+export type GuardResult = { ok: true } | { ok: false; status: number; error: string; retryAfter?: number }; // retryAfter: seconds, for a Retry-After header
 
 export type GuardConfig = {
   accessUntil?: string; // ACCESS_UNTIL: ISO datetime; API closes after this
@@ -46,7 +46,8 @@ export function createGuard() {
     const t = now.getTime();
     const recent = (hits.get(ip) ?? []).filter((h) => t - h < HOUR_MS);
     if (recent.length >= cfg.perIpPerHour) {
-      return { ok: false, status: 429, error: "Too many requests. Try again later." };
+      const wait = Math.ceil((recent[0] + HOUR_MS - t) / 1000); // until the oldest hit leaves the window
+      return { ok: false, status: 429, error: "Too many requests. Try again later.", retryAfter: Math.max(1, wait) };
     }
     hits.set(ip, [...recent, t]);
     prune(t);
@@ -58,7 +59,8 @@ export function createGuard() {
     const dayKey = now.toISOString().slice(0, 10);
     const count = day.key === dayKey ? day.count : 0;
     if (count >= cfg.maxRunsPerDay) {
-      return { ok: false, status: 429, error: "Daily limit reached. Try again tomorrow." };
+      const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+      return { ok: false, status: 429, error: "Daily limit reached. Try again tomorrow.", retryAfter: Math.max(1, Math.ceil((midnight - now.getTime()) / 1000)) };
     }
     day = { key: dayKey, count: count + 1 };
     return { ok: true };

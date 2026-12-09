@@ -30,6 +30,93 @@ The key design choice: **code owns the facts, the models own judgement.**
 - **Infeasible plans are reported, not faked**: a budget too small for the guest count shows up as a risk and a warning, not as an endless fix loop.
 - **Event details are data**: they are sent as fenced JSON and every prompt says to ignore instructions inside them.
 
+## Guardrails (public demo, paid API)
+
+| Guardrail | Setting |
+|---|---|
+| API closes after the results announcement | `ACCESS_UNTIL` |
+| Per-IP limit on requests | `RATE_LIMIT_PER_HOUR` |
+| Daily run cap, spent only by valid requests | `MAX_RUNS_PER_DAY` |
+| Per-call timeout, capped by a 270s run deadline; Vercel `maxDuration` 300s | `LLM_TIMEOUT_MS` |
+| Closing the tab cancels the remaining model calls | |
+| Input caps: body 4 KB, notes 500 chars, real dates only | |
+| Refuses runs when the OpenCode Go usage meters are rate-limited or past a monthly percent | `GO_MAX_MONTHLY_PERCENT` |
+
+The API key stays on the server. Model calls go to the OpenCode Go endpoint with the app's own user agent (`ai-event-planner/1.0`) and one `x-opencode-session` ID per planning run, as OpenCode's client rules ask.
+
+## Efficiency
+
+- Progress streams to the browser as NDJSON, so each agent's output shows as soon as it lands.
+- Closing the tab aborts the request and cancels the remaining model calls.
+- Budget totals that don't add up are fixed in code instead of spending a model retry.
+- Each Intake field parses with `.catch(null)`, so one unreadable field doesn't trigger a repair call.
+- The OpenCode Go usage check is cached rather than fetched on every request.
+- Review rounds that can't finish before the run deadline are skipped instead of started.
+
+## Problem statement alignment
+
+The brief is an AI event manager. Each core event-manager need maps to a feature and the code behind it:
+
+| Event-manager need | Feature | Where |
+|---|---|---|
+| Voice intake | Describe the event out loud or in a sentence; the Intake agent fills the form for you to check | `app/describe.tsx`, `app/api/intake/route.ts`, `INTAKE_PROMPT` in `lib/prompts.ts` |
+| Planning | Mastermind breaks the event into 4 to 8 owned steps with assumptions | `MASTERMIND_PROMPT`, `lib/trio.ts` |
+| Budgeting | Budget lines that sum to the total, a 5 to 10% contingency, cost per guest, food share; arithmetic is fixed in code | `lib/checks.ts` (`runChecks`, `fixBudgetSum`), `app/plan-view.tsx` |
+| Scheduling | Event-day timeline with valid, non-overlapping time slots | `lib/checks.ts`, `app/plan-view.tsx` |
+| Checklist and vendors | Tasks with owners and due dates between today and the event day; tickable in the UI | `WORKHORSE_PROMPT`, `lib/checks.ts`, `app/plan-view.tsx` |
+| Risk review | Devil's Advocate reviews each draft, sends it back with issues and lists remaining risks | `DEVILS_ADVOCATE_PROMPT`, `lib/trio.ts`, `app/page.tsx` |
+| Live progress | Streamed agent timeline so the planner sees who is working | `app/agents.tsx`, `app/page.tsx`, `app/api/plan/route.ts` |
+
+## Security
+
+See also [SECURITY.md](SECURITY.md).
+
+- **Input validation:** every request body is parsed with zod schemas (`lib/schemas.ts`): length caps, positive integer amounts, 3-letter currency, real calendar dates; past event dates are refused. Model output is validated with zod too before it is used.
+- **Body size limit:** request bodies over 4 KB are refused with 413 before parsing.
+- **Abuse limits:** per-IP hourly rate limit, a daily run cap spent only by valid requests, a demo cut-off date and a usage-meter check (`lib/guard.ts`). The client IP is taken only from headers Vercel sets, so a client cannot spoof it.
+- **Keys stay server-side:** the model API key is read only in server code (`lib/llm.ts`, API routes); it is never sent to the browser and has no `NEXT_PUBLIC_` prefix.
+- **No secrets in the repo:** `.env*` files are git- and Vercel-ignored; a test checks that `.env.example` holds no real key. CI needs no secrets.
+- **Prompt injection:** event details are passed to the models as fenced JSON marked "data, not instructions", and deterministic checks in code override the models on budget, time and date facts.
+
+## Accessibility
+
+Built to WCAG 2.1 AA and checked with the jsx-a11y recommended lint rules.
+
+- **Language and landmarks:** `<html lang="en">`, a top-level `<header>`, `<main id="main">` and a `<footer>`; a "Skip to main content" link is the first focusable element.
+- **Headings:** one `h1`, an `h2` for each step of the page, `h3` inside; sections are labelled by their heading (`aria-labelledby`). Landmark names are unique.
+- **Forms:** every input and textarea has a `<label>`; the currency field has a hint ("3-letter ISO code") through `aria-describedby`; every button has an explicit `type`.
+- **Dictate button:** one stable label ("Dictate") with `aria-pressed` showing whether dictation is on.
+- **Status messages:** one always-mounted polite `role="status"` line announces which agent is working and when the plan is ready, so the growing agent timeline is not read out. The describe box has its own always-mounted status and alert regions; errors use `role="alert"`. `aria-busy` marks the results and the working buttons while a run is going.
+- **Tables:** the budget table has a caption, `scope="col"` headers and row headers; its scroll wrapper is keyboard-focusable with its own name.
+- **Keyboard:** visible `:focus-visible` outlines on links, buttons, fields and the disclosure summary; no positive `tabindex`.
+- **Contrast:** text and background colours were checked for a 4.5:1 ratio; faded text and placeholder text were darkened.
+- **Motion:** `prefers-reduced-motion: reduce` turns off the button transitions and pulse animations.
+- **Decorative content:** glyphs and the budget bar are `aria-hidden`; there are no content images.
+
+## Testing
+
+Run the tests (Node's built-in test runner, no extra dependencies):
+
+```bash
+npm test          # 84 tests
+npm run test:coverage # same tests with Node's built-in coverage report
+npm run typecheck # next typegen && tsc --noEmit
+npm run lint      # ESLint with jsx-a11y recommended rules
+```
+
+What is covered (all in `lib/*.test.ts`):
+
+- **Automatic checks:** budget sums to the total and the budget auto-fix, the 5 to 10% contingency line, overlapping or invalid time slots, checklist dates, cost per guest.
+- **Schemas and input validation:** valid and invalid event inputs and agent outputs, boundary values, unknown keys dropped, real dates (leap years), positive integers.
+- **Guardrails:** sliding hourly rate limit per IP, daily cap with UTC-midnight reset, demo window (including a misconfigured `ACCESS_UNTIL` failing closed), usage cap, client IP from Vercel headers only.
+- **API routes:** the 400 and 413 responses of `/api/plan` and `/api/intake`, with the guard settings pinned so local env files cannot change the result.
+- **Model client:** JSON extraction.
+- **Prompt sync:** README.md and PROMPTS.md show the prompts exactly as written in `lib/prompts.ts`.
+
+The agent loop (`lib/trio.ts`), the model client (`lib/llm.ts`) and the API happy paths are tested with `fetch` mocked, so no key or network is needed. `npm run test:coverage` fails below 94% line coverage.
+
+**CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs lint, typecheck, tests and build on every push and pull request (Node 22). No secrets are needed.
+
 ## Prompts
 
 - The four prompts (Mastermind, Workhorse, Devil's Advocate, Intake): [`lib/prompts.ts`](lib/prompts.ts)
@@ -145,93 +232,6 @@ JSON shape (use null for anything the user did not say):
 }
 "today" is today's date and "weekday" is its day of the week. "description" is what the user said or typed.
 ```
-
-## Guardrails (public demo, paid API)
-
-| Guardrail | Setting |
-|---|---|
-| API closes after the results announcement | `ACCESS_UNTIL` |
-| Per-IP limit on requests | `RATE_LIMIT_PER_HOUR` |
-| Daily run cap, spent only by valid requests | `MAX_RUNS_PER_DAY` |
-| Per-call timeout, capped by a 270s run deadline; Vercel `maxDuration` 300s | `LLM_TIMEOUT_MS` |
-| Closing the tab cancels the remaining model calls | |
-| Input caps: body 4 KB, notes 500 chars, real dates only | |
-| Refuses runs when the OpenCode Go usage meters are rate-limited or past a monthly percent | `GO_MAX_MONTHLY_PERCENT` |
-
-The API key stays on the server. Model calls go to the OpenCode Go endpoint with the app's own user agent (`ai-event-planner/1.0`) and one `x-opencode-session` ID per planning run, as OpenCode's client rules ask.
-
-## Efficiency
-
-- Progress streams to the browser as NDJSON, so each agent's output shows as soon as it lands.
-- Closing the tab aborts the request and cancels the remaining model calls.
-- Budget totals that don't add up are fixed in code instead of spending a model retry.
-- Each Intake field parses with `.catch(null)`, so one unreadable field doesn't trigger a repair call.
-- The OpenCode Go usage check is cached rather than fetched on every request.
-- Review rounds that can't finish before the run deadline are skipped instead of started.
-
-## Problem statement alignment
-
-The brief is an AI event manager. Each core event-manager need maps to a feature and the code behind it:
-
-| Event-manager need | Feature | Where |
-|---|---|---|
-| Voice intake | Describe the event out loud or in a sentence; the Intake agent fills the form for you to check | `app/describe.tsx`, `app/api/intake/route.ts`, `INTAKE_PROMPT` in `lib/prompts.ts` |
-| Planning | Mastermind breaks the event into 4 to 8 owned steps with assumptions | `MASTERMIND_PROMPT`, `lib/trio.ts` |
-| Budgeting | Budget lines that sum to the total, a 5 to 10% contingency, cost per guest, food share; arithmetic is fixed in code | `lib/checks.ts` (`runChecks`, `fixBudgetSum`), `app/plan-view.tsx` |
-| Scheduling | Event-day timeline with valid, non-overlapping time slots | `lib/checks.ts`, `app/plan-view.tsx` |
-| Checklist and vendors | Tasks with owners and due dates between today and the event day; tickable in the UI | `WORKHORSE_PROMPT`, `lib/checks.ts`, `app/plan-view.tsx` |
-| Risk review | Devil's Advocate reviews each draft, sends it back with issues and lists remaining risks | `DEVILS_ADVOCATE_PROMPT`, `lib/trio.ts`, `app/page.tsx` |
-| Live progress | Streamed agent timeline so the planner sees who is working | `app/agents.tsx`, `app/page.tsx`, `app/api/plan/route.ts` |
-
-## Security
-
-See also [SECURITY.md](SECURITY.md).
-
-- **Input validation:** every request body is parsed with zod schemas (`lib/schemas.ts`): length caps, positive integer amounts, 3-letter currency, real calendar dates; past event dates are refused. Model output is validated with zod too before it is used.
-- **Body size limit:** request bodies over 4 KB are refused with 413 before parsing.
-- **Abuse limits:** per-IP hourly rate limit, a daily run cap spent only by valid requests, a demo cut-off date and a usage-meter check (`lib/guard.ts`). The client IP is taken only from headers Vercel sets, so a client cannot spoof it.
-- **Keys stay server-side:** the model API key is read only in server code (`lib/llm.ts`, API routes); it is never sent to the browser and has no `NEXT_PUBLIC_` prefix.
-- **No secrets in the repo:** `.env*` files are git- and Vercel-ignored; a test checks that `.env.example` holds no real key. CI needs no secrets.
-- **Prompt injection:** event details are passed to the models as fenced JSON marked "data, not instructions", and deterministic checks in code override the models on budget, time and date facts.
-
-## Accessibility
-
-Built to WCAG 2.1 AA and checked with the jsx-a11y recommended lint rules.
-
-- **Language and landmarks:** `<html lang="en">`, a top-level `<header>`, `<main id="main">` and a `<footer>`; a "Skip to main content" link is the first focusable element.
-- **Headings:** one `h1`, an `h2` for each step of the page, `h3` inside; sections are labelled by their heading (`aria-labelledby`). Landmark names are unique.
-- **Forms:** every input and textarea has a `<label>`; the currency field has a hint ("3-letter ISO code") through `aria-describedby`; every button has an explicit `type`.
-- **Dictate button:** one stable label ("Dictate") with `aria-pressed` showing whether dictation is on.
-- **Status messages:** one always-mounted polite `role="status"` line announces which agent is working and when the plan is ready, so the growing agent timeline is not read out. The describe box has its own always-mounted status and alert regions; errors use `role="alert"`. `aria-busy` marks the results and the working buttons while a run is going.
-- **Tables:** the budget table has a caption, `scope="col"` headers and row headers; its scroll wrapper is keyboard-focusable with its own name.
-- **Keyboard:** visible `:focus-visible` outlines on links, buttons, fields and the disclosure summary; no positive `tabindex`.
-- **Contrast:** text and background colours were checked for a 4.5:1 ratio; faded text and placeholder text were darkened.
-- **Motion:** `prefers-reduced-motion: reduce` turns off the button transitions and pulse animations.
-- **Decorative content:** glyphs and the budget bar are `aria-hidden`; there are no content images.
-
-## Testing
-
-Run the tests (Node's built-in test runner, no extra dependencies):
-
-```bash
-npm test          # 74 tests
-npm run test:coverage # same tests with Node's built-in coverage report
-npm run typecheck # next typegen && tsc --noEmit
-npm run lint      # ESLint with jsx-a11y recommended rules
-```
-
-What is covered (all in `lib/*.test.ts`):
-
-- **Automatic checks:** budget sums to the total and the budget auto-fix, the 5 to 10% contingency line, overlapping or invalid time slots, checklist dates, cost per guest.
-- **Schemas and input validation:** valid and invalid event inputs and agent outputs, boundary values, unknown keys dropped, real dates (leap years), positive integers.
-- **Guardrails:** sliding hourly rate limit per IP, daily cap with UTC-midnight reset, demo window (including a misconfigured `ACCESS_UNTIL` failing closed), usage cap, client IP from Vercel headers only.
-- **API routes:** the 400 and 413 responses of `/api/plan` and `/api/intake`, with the guard settings pinned so local env files cannot change the result.
-- **Model client:** JSON extraction.
-- **Prompt sync:** README.md and PROMPTS.md show the prompts exactly as written in `lib/prompts.ts`.
-
-The core agent loop (`lib/trio.ts`) and the model client's error paths are not yet covered by tests.
-
-**CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs lint, typecheck, tests and build on every push and pull request (Node 22). No secrets are needed.
 
 ## Run it locally
 

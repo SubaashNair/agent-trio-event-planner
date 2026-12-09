@@ -1,6 +1,5 @@
 // System prompts for the trio, copied from agent-trio-prompts.md.
 // Log every change in PROMPTS.md.
-export const PLACEHOLDER = "TODO: paste"; // trio.ts refuses to run while any prompt starts with this
 
 // The models never see the zod schemas, so each prompt ends with the exact JSON shape.
 // Keep these in step with lib/schemas.ts.
