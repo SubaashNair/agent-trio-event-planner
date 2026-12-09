@@ -98,3 +98,14 @@ test("runTrio stops early when too little time is left for a fix round", async (
   assert.equal(r.stoppedEarly, true);
   assert.equal(callCount, 3);
 });
+
+test("runTrio stops at the fix-round limit with the plan still at 'revise'", async () => {
+  mockFetch([steps, plan, revise, plan, revise, plan, revise]);
+  const { events, result } = run(10 * 60_000);
+  const r = await result;
+  assert.equal(r.review.verdict, "revise");
+  assert.equal(r.stoppedEarly, false, "the round limit, not time, ended the run");
+  assert.equal(callCount, 7); // Mastermind + 3 x (Workhorse + Devil's Advocate)
+  assert.deepEqual(events.filter((e) => e.type === "review").map((e) => (e as { round: number }).round), [0, 1, 2]);
+  assert.equal(events.at(-1)?.type, "done");
+});

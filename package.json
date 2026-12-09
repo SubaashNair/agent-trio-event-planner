@@ -14,7 +14,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test lib/*.test.ts",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=94 lib/*.test.ts"
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=94 --test-coverage-branches=91 --test-coverage-functions=91 lib/*.test.ts"
   },
   "dependencies": {
     "next": "16.5.1",

@@ -96,3 +96,34 @@ test("both routes refuse a cross-site Origin with 403 before the guard, and allo
   await expectError(await plan.POST(withOrigin("https://app.example.com", "app.example.com")), 400, "Body must be JSON.");
   await expectError(await intake.POST(withOrigin("https://app.example.com", "app.example.com")), 400, "Body must be JSON.");
 });
+
+test("both routes return 403 once ACCESS_UNTIL has passed", async () => {
+  process.env.ACCESS_UNTIL = "2000-01-01T00:00:00Z";
+  try {
+    await expectError(await plan.POST(post(JSON.stringify(event))), 403, "This demo has closed.");
+    await expectError(await intake.POST(post(JSON.stringify({ text: "A college fest" }))), 403, "This demo has closed.");
+  } finally {
+    setEnv("ACCESS_UNTIL", GUARD_ENV.ACCESS_UNTIL);
+  }
+});
+
+test("/api/intake rate-limits one IP after the hourly allowance, with Retry-After", async () => {
+  const same = () =>
+    new Request("http://localhost/api/intake", { method: "POST", headers: { "x-vercel-forwarded-for": "10.8.8.8" }, body: "{" });
+  const limit = Number(GUARD_ENV.RATE_LIMIT_PER_HOUR);
+  for (let i = 0; i < limit; i++) assert.equal((await intake.POST(same())).status, 400);
+  const limited = await intake.POST(same());
+  assert.match(limited.headers.get("retry-after") ?? "", /^3[56]\d\d$/);
+  await expectError(limited, 429, /Too many requests/);
+});
+
+test("a declared content-length over the limit is refused before the body is read", async () => {
+  const req = new Request("http://localhost/api", {
+    method: "POST",
+    headers: { "content-length": "99999", "x-vercel-forwarded-for": `10.0.0.${++ip}` },
+    body: "{}",
+  });
+  await expectError(await plan.POST(req), 413, "Request too large.");
+  // Multi-byte text: under 4096 characters but over 4096 bytes.
+  await expectError(await intake.POST(post(JSON.stringify({ text: "é".repeat(2100) }))), 413, "Request too large.");
+});

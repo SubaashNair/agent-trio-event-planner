@@ -91,3 +91,40 @@ test("/api/intake returns the extracted fields", async () => {
   assert.equal(j.data.eventType, "Wedding");
   assert.equal(j.data.guests, 150);
 });
+
+test("/api/intake returns 422 when no field could be extracted", async () => {
+  mockFetch([{ eventType: null, date: null, budget: null, currency: null, guests: null, notes: null }]);
+  const res = await intake.POST(post({ text: "Hmm, something next month maybe, not sure yet." }));
+  assert.equal(res.status, 422);
+  const j = (await res.json()) as { success: boolean; error: string };
+  assert.equal(j.success, false);
+  assert.match(j.error, /could not pick out any event details/);
+});
+
+test("/api/intake clears a date in the past and keeps the other fields", async () => {
+  mockFetch([{ eventType: "Birthday party", date: "2001-03-04", budget: 800, currency: "MYR", guests: 20, notes: null }]);
+  const res = await intake.POST(post({ text: "A birthday party for 20 on 4 March 2001, budget 800." }));
+  assert.equal(res.status, 200);
+  const j = (await res.json()) as { data: { date: string | null; guests: number } };
+  assert.equal(j.data.date, null);
+  assert.equal(j.data.guests, 20);
+});
+
+test("/api/intake enforces the daily run cap with Retry-After", async () => {
+  const saved = process.env.MAX_RUNS_PER_DAY;
+  process.env.MAX_RUNS_PER_DAY = "1";
+  try {
+    let res: Response | undefined;
+    for (let i = 0; i < 3 && res?.status !== 429; i++) {
+      mockFetch([{ eventType: "Wedding", date: null, budget: null, currency: null, guests: null, notes: null }]);
+      res = await intake.POST(post({ text: "A small wedding sometime next year." }));
+    }
+    assert.equal(res?.status, 429);
+    const wait = Number(res?.headers.get("retry-after"));
+    assert.ok(wait >= 1 && wait <= 86_400, `retry-after ${wait} is within a day`);
+    const j = (await res!.json()) as { error: string };
+    assert.match(j.error, /Daily limit reached/);
+  } finally {
+    setEnv("MAX_RUNS_PER_DAY", saved);
+  }
+});
