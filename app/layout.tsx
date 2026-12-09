@@ -14,7 +14,13 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {/* First focusable element: lets keyboard users jump past the header. */}
+        <a href="#main" className="skip-link sr-only focus:not-sr-only">
+          Skip to main content
+        </a>
+        {children}
+      </body>
     </html>
   );
 }
